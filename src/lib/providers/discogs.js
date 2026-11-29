@@ -1,6 +1,8 @@
 // src/lib/providers/discogs.js — SERVER-ONLY.
-// Env: DISCOGS_TOKEN = a Discogs personal access token (discogs.com → Settings → Developers).
-// No NEXT_PUBLIC_ prefix. Authenticated limit: 60 requests/minute.
+// Env (either one, no NEXT_PUBLIC_ prefix):
+//   DISCOGS_TOKEN                                   personal access token, or
+//   DISCOGS_CONSUMER_KEY + DISCOGS_CONSUMER_SECRET  app credentials (enough for database search)
+// Both come from discogs.com → Settings → Developers. Authenticated limit: 60 requests/minute.
 // Attribution: "Data provided by Discogs" with a link (shown in the site footer).
 import "server-only";
 import { suggestFromText } from "@/lib/copy";
@@ -8,7 +10,13 @@ import { suggestFromText } from "@/lib/copy";
 const API = "https://api.discogs.com";
 const USER_AGENT = "VaultCatalogue/1.0";
 
-export const discogsConfigured = () => !!process.env.DISCOGS_TOKEN;
+export const discogsConfigured = () =>
+  !!(process.env.DISCOGS_TOKEN || (process.env.DISCOGS_CONSUMER_KEY && process.env.DISCOGS_CONSUMER_SECRET));
+
+function authHeader() {
+  if (process.env.DISCOGS_TOKEN) return `Discogs token=${process.env.DISCOGS_TOKEN}`;
+  return `Discogs key=${process.env.DISCOGS_CONSUMER_KEY}, secret=${process.env.DISCOGS_CONSUMER_SECRET}`;
+}
 export const discogsReleaseUrl = (id) => `https://www.discogs.com/release/${id}`;
 
 export class DiscogsBusyError extends Error {}
@@ -19,7 +27,7 @@ async function discogs(path, params = {}) {
   const res = await fetch(url, {
     headers: {
       "User-Agent": USER_AGENT,
-      Authorization: `Discogs token=${process.env.DISCOGS_TOKEN}`,
+      Authorization: authHeader(),
       Accept: "application/vnd.discogs.v2.discogs+json",
     },
     next: { revalidate: 86400 },
