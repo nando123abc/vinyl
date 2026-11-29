@@ -3,8 +3,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase";
 
 /**
- * Same sign-in model as /admin: Supabase magic link, session in localStorage, admin = email in
- * public.admins. Exposes the client, session state and a fresh access token for API calls.
+ * Session from the auth cookie (signed in on the front page). "admin" means the account is on
+ * the app_owners allow-list. Exposes the client, session state and a fresh access token.
  */
 export function useAdminSession() {
   const supabase = useMemo(() => supabaseBrowser(), []);
@@ -23,15 +23,12 @@ export function useAdminSession() {
         setStatus("signed-out");
         return;
       }
-      const { data, error } = await supabase
-        .from("admins")
-        .select("email")
-        .ilike("email", email.replace(/[\\%_]/g, (c) => `\\${c}`))
-        .maybeSingle();
+      // Allowed accounts are listed in app_owners (checked by the is_owner() function).
+      const { data, error } = await supabase.rpc("is_owner");
       if (!mounted) return;
       if (error) {
         setStatus("error");
-        setMessage(error.message || "Failed to verify admin access.");
+        setMessage(error.message || "Failed to verify access.");
       } else {
         setStatus(data ? "admin" : "not-admin");
       }

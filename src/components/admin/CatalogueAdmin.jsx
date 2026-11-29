@@ -47,9 +47,16 @@ export default function CatalogueAdmin() {
   const loadError = isAdmin ? loaded.error : "";
   const loading = isAdmin && (!loaded.done || refreshing);
 
+  // Only the signed-in user's own rows (separate vaults per account).
+  const ownerId = session?.user?.id ?? null;
   const queryRecords = useCallback(
-    () => supabase.from(RECORDS_TABLE).select("*").order("updated_at", { ascending: false }),
-    [supabase]
+    () =>
+      supabase
+        .from(RECORDS_TABLE)
+        .select("*")
+        .eq("owner_id", ownerId ?? "00000000-0000-0000-0000-000000000000")
+        .order("updated_at", { ascending: false }),
+    [supabase, ownerId]
   );
 
   const applyResult = ({ data, error }) =>
@@ -240,7 +247,7 @@ export default function CatalogueAdmin() {
       <div className="space-y-6">
         {header}
         <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          {status === "error" ? message : "Signed in, but this email is not in the admin allowlist."}
+          {status === "error" ? message : "Signed in, but this account isn’t on the vault allow-list (app_owners)."}
         </div>
       </div>
     );

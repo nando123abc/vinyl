@@ -1,6 +1,6 @@
 // Shared plumbing for the admin-only metadata lookup routes (/api/lookup/*).
 import "server-only";
-import { requireAdmin } from "@/lib/adminAuth";
+import { requireOwner } from "@/lib/adminAuth";
 
 const NO_STORE = { "Cache-Control": "private, no-store" };
 export const MAX_QUERY_LENGTH = 120;
@@ -12,7 +12,7 @@ export const json = (body, status = 200) => Response.json(body, { status, header
  * `isConfigured()` reports whether the provider's env vars are set (503 if not).
  */
 export async function adminLookup(request, { name, isConfigured, handler }) {
-  const auth = await requireAdmin(request);
+  const auth = await requireOwner(request);
   if (!auth.ok) return json({ error: auth.error }, auth.status);
 
   if (!isConfigured()) {

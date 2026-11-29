@@ -38,6 +38,8 @@ export const metadata = {
     capable: true,
     statusBarStyle: "black-translucent",
   },
+  // Private site: keep it out of search engines.
+  robots: { index: false, follow: false },
 };
 
 export const viewport = {

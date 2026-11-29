@@ -7,6 +7,10 @@ const supabaseKey =
   process.env.SUPABASE_PUBLISHABLE_KEY ||
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
+// Signed-in only pages. Signed-out visitors are sent to the front page with ?next= so they
+// return here after signing in. (Pages also check server-side; this is the first gate.)
+const PROTECTED = [/^\/dashboard(\/|$)/, /^\/admin(\/|$)/, /^\/item(\/|$)/];
+
 export const updateSession = async (request) => {
   let supabaseResponse = NextResponse.next({
     request,
@@ -28,7 +32,20 @@ export const updateSession = async (request) => {
   });
 
   // Triggers refresh flow when session is stale.
-  await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const { pathname, search } = request.nextUrl;
+  if (!user && PROTECTED.some((re) => re.test(pathname))) {
+    const url = request.nextUrl.clone();
+    url.pathname = '/';
+    url.search = `?next=${encodeURIComponent(pathname + search)}`;
+    const redirect = NextResponse.redirect(url);
+    // Carry over any refreshed/cleared auth cookies.
+    supabaseResponse.cookies.getAll().forEach((c) => redirect.cookies.set(c));
+    return redirect;
+  }
 
   return supabaseResponse;
 };

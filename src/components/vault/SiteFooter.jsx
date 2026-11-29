@@ -2,7 +2,19 @@ import Image from "next/image";
 
 // Data-source credits. The TMDB logo + notice are required by TMDB's API terms;
 // IGDB (Twitch) asks for attribution too.
-export default function SiteFooter() {
+export default function SiteFooter({ compact = false }) {
+  // Signed-out front page: one mono line (Welcome board), still carrying the TMDB notice.
+  if (compact) {
+    return (
+      <footer className="mt-4 flex flex-wrap justify-between gap-3 border-t border-rule pt-4 font-catalog text-[11px] text-muted">
+        <span>
+          Metadata from MusicBrainz, TMDB and IGDB. This product uses the TMDB API but is not endorsed or certified by
+          TMDB.
+        </span>
+        <span>© Vault</span>
+      </footer>
+    );
+  }
   return (
     <footer className="mt-20 border-t-2 border-ink pt-4 text-sm">
       <h2 className="font-catalog text-xs font-normal text-muted">Data sources</h2>

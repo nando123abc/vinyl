@@ -1,9 +1,10 @@
-// Server-side admin check for route handlers, mirroring what /admin does in the browser:
-// a valid Supabase Auth session whose email is in the public.admins allowlist.
+// Server-side gate for route handlers (lookups, export): a signed-in account that is on the
+// app_owners allow-list (checked with the security-definer is_owner() function from
+// 20261130_accounts.sql). Every owner manages their own vault, so this replaces the old
+// single-admin check against public.admins.
 //
-// /admin keeps its session in localStorage (supabase-js), not cookies, so callers send the
-// access token as `Authorization: Bearer <token>`. A cookie session (@supabase/ssr) is
-// accepted as a fallback.
+// The session normally comes from the auth cookie. `Authorization: Bearer <access token>` is
+// also accepted (e.g. for scripts).
 import "server-only";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { createClient as createCookieClient } from "@/utils/supabase/server";
@@ -21,10 +22,11 @@ function bearerToken(request) {
 }
 
 /**
- * Returns { ok: true, email } or { ok: false, status, error }.
- * 401 = not signed in / invalid token, 403 = signed in but not an admin.
+ * Returns { ok: true, user, supabase } or { ok: false, status, error }.
+ * 401 = not signed in / invalid token, 403 = signed in but not on the allow-list.
+ * `supabase` is a client acting as that user, so RLS applies to any reads.
  */
-export async function requireAdmin(request) {
+export async function requireOwner(request) {
   if (!supabaseUrl || !supabaseKey) return { ok: false, status: 500, error: "server_misconfigured" };
 
   let supabase;
@@ -32,7 +34,6 @@ export async function requireAdmin(request) {
   const token = bearerToken(request);
 
   if (token) {
-    // Run the admins lookup as this user so RLS applies exactly as it does in /admin.
     supabase = createSupabaseClient(supabaseUrl, supabaseKey, {
       global: { headers: { Authorization: `Bearer ${token}` } },
       auth: { persistSession: false, autoRefreshToken: false },
@@ -46,20 +47,13 @@ export async function requireAdmin(request) {
     if (!error) user = data?.user ?? null;
   }
 
-  const email = user?.email?.trim().toLowerCase();
-  if (!email) return { ok: false, status: 401, error: "unauthorized" };
+  if (!user) return { ok: false, status: 401, error: "unauthorized" };
 
-  const { data: admin, error } = await supabase
-    .from("admins")
-    .select("email")
-    // Case-insensitive like /admin, with LIKE wildcards escaped so "_" in an email is literal.
-    .ilike("email", email.replace(/[\\%_]/g, (c) => `\\${c}`))
-    .maybeSingle();
-
+  const { data: allowed, error } = await supabase.rpc("is_owner");
   if (error) {
-    console.error("[adminAuth] admins lookup failed", error.message);
+    console.error("[auth] is_owner() failed", error.message);
     return { ok: false, status: 403, error: "forbidden" };
   }
-  if (!admin) return { ok: false, status: 403, error: "forbidden" };
-  return { ok: true, email };
+  if (!allowed) return { ok: false, status: 403, error: "forbidden" };
+  return { ok: true, user, supabase };
 }

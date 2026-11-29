@@ -1,17 +1,28 @@
 // src/app/(catalog)/page.js
 import Catalog from "@/components/vault/Catalog";
+import Welcome from "@/components/vault/Welcome";
 import { readControls } from "@/lib/catalog";
-import { LIST_COLUMNS, selectWithFallback } from "@/lib/recordsRest";
+import { getUser, safeNext } from "@/lib/auth";
+import { listRecords } from "@/lib/records";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home({ searchParams }) {
   const sp = await searchParams;
-  const { data, error } = await selectWithFallback(LIST_COLUMNS, "order=artist.asc");
+  const user = await getUser();
 
-  if (error) console.error("[home] Supabase REST request failed:", error);
+  // Signed out: the front page only. The collection is never queried.
+  if (!user) {
+    return (
+      <Welcome
+        next={safeNext(typeof sp?.next === "string" ? sp.next : "/")}
+        authError={typeof sp?.auth_error === "string" ? sp.auth_error : ""}
+      />
+    );
+  }
+
+  const { data: records, error } = await listRecords();
   const warningMessage = error ? `Catalogue is temporarily unavailable: ${error}` : "";
-  const records = Array.isArray(data) ? data : [];
 
   return (
     <main>

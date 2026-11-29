@@ -1,0 +1,202 @@
+"use client";
+import { useActionState, useState } from "react";
+import { requestPasswordReset, signIn } from "@/app/auth-actions";
+
+const label = "font-catalog text-xs text-muted";
+const field =
+  "h-11 border-0 border-b border-ink bg-transparent p-0 text-base text-ink outline-none focus-visible:border-b-2";
+
+/** Signed-out front page. Renders no collection data at all. */
+export default function Welcome({ next = "/", authError = "" }) {
+  return (
+    <main>
+      <section className="flex flex-wrap items-start gap-12 pt-10 pb-12 md:gap-16 md:pt-14">
+        <div className="flex min-w-0 flex-[1_1_520px] flex-col gap-7">
+          <h1 className="text-[clamp(96px,16vw,168px)] leading-[0.85] font-extrabold tracking-[-0.065em]">Vault</h1>
+          <p className="max-w-[520px] text-[22px] leading-[1.25] font-medium tracking-[-0.02em] md:text-[26px]">
+            A private catalogue of records, films, shows and games, the things worth keeping on a shelf.
+          </p>
+          <p className="flex max-w-[520px] flex-wrap gap-x-8 gap-y-1 border-t border-ink pt-3 font-catalog text-xs text-muted">
+            <span>MU — Music</span>
+            <span>VI — Video</span>
+            <span>GA — Games</span>
+          </p>
+        </div>
+        <SignInCard next={next} authError={authError} />
+      </section>
+
+      <Shelf />
+    </main>
+  );
+}
+
+function SignInCard({ next, authError }) {
+  const [mode, setMode] = useState("sign-in");
+  const [signInState, signInAction, signingIn] = useActionState(signIn, {});
+  const [resetState, resetAction, resetting] = useActionState(requestPasswordReset, {});
+
+  const linkError =
+    authError === "link" ? "That link has expired or was already used. Use “Forgot password?” to get a new one." : "";
+
+  if (mode === "reset") {
+    return (
+      <form
+        action={resetAction}
+        aria-labelledby="reset-title"
+        className="flex w-full flex-[0_1_380px] flex-col gap-[18px] border-2 border-ink bg-[#f9f7f2] p-6 md:p-7"
+      >
+        <div className="flex items-baseline justify-between">
+          <h2 id="reset-title" className="text-[28px] font-extrabold tracking-[-0.03em]">
+            Reset password
+          </h2>
+          <span className="font-catalog text-[11px] text-muted">Owner access</span>
+        </div>
+        {resetState.sent ? (
+          <p role="status" className="leading-relaxed">
+            If an account exists for <strong>{resetState.email}</strong>, a reset link is on its way. Open it on this
+            device to choose a new password.
+          </p>
+        ) : (
+          <>
+            <label className="flex flex-col gap-1.5">
+              <span className={label}>Email</span>
+              <input
+                name="email"
+                type="email"
+                autoComplete="email"
+                required
+                defaultValue={resetState.email || signInState.email || ""}
+                placeholder="you@example.com"
+                className={field}
+              />
+            </label>
+            <FormError message={resetState.error || linkError} />
+            <button
+              type="submit"
+              disabled={resetting}
+              className="mt-1.5 h-12 bg-ink font-semibold text-paper hover:bg-signal disabled:opacity-60"
+            >
+              {resetting ? "Sending…" : "Email me a reset link"}
+            </button>
+          </>
+        )}
+        <button
+          type="button"
+          onClick={() => setMode("sign-in")}
+          className="min-h-11 self-start text-sm underline underline-offset-4 hover:text-signal"
+        >
+          ← Back to sign in
+        </button>
+      </form>
+    );
+  }
+
+  return (
+    <form
+      action={signInAction}
+      aria-labelledby="signin-title"
+      className="flex w-full flex-[0_1_380px] flex-col gap-[18px] border-2 border-ink bg-[#f9f7f2] p-6 md:p-7"
+    >
+      <div className="flex items-baseline justify-between">
+        <h2 id="signin-title" className="text-[28px] font-extrabold tracking-[-0.03em]">
+          Sign in
+        </h2>
+        <span className="font-catalog text-[11px] text-muted">Owner access</span>
+      </div>
+      <input type="hidden" name="next" value={next} />
+      <label className="flex flex-col gap-1.5">
+        <span className={label}>Email</span>
+        <input
+          name="email"
+          type="email"
+          autoComplete="email"
+          required
+          defaultValue={signInState.email || ""}
+          placeholder="you@example.com"
+          className={field}
+        />
+      </label>
+      <label className="flex flex-col gap-1.5">
+        <span className={label}>Password</span>
+        <input
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          required
+          placeholder="••••••••"
+          className={field}
+        />
+      </label>
+      <FormError message={signInState.error || linkError} />
+      <button
+        type="submit"
+        disabled={signingIn}
+        className="mt-1.5 h-12 bg-ink font-semibold text-paper hover:bg-signal disabled:opacity-60"
+      >
+        {signingIn ? "Signing in…" : "Sign in"}
+      </button>
+      <button
+        type="button"
+        onClick={() => setMode("reset")}
+        className="min-h-11 self-start text-sm underline underline-offset-4 hover:text-signal"
+      >
+        Forgot password?
+      </button>
+      <p className="border-t border-rule pt-3.5 font-catalog text-[11px] leading-relaxed text-muted">
+        Nothing in this collection is visible until you sign in.
+      </p>
+    </form>
+  );
+}
+
+function FormError({ message }) {
+  if (!message) return null;
+  return (
+    <p role="alert" className="text-sm text-signal">
+      {message}
+    </p>
+  );
+}
+
+/** Decorative line drawings of a sleeve, a disc case and two game cases (no data). */
+function Shelf() {
+  return (
+    <section
+      aria-hidden="true"
+      className="hidden items-end gap-7 border-t-2 border-ink pt-7 pb-10 sm:grid sm:grid-cols-3"
+    >
+      <div className="flex flex-col gap-2.5">
+        <div className="relative h-[200px]">
+          <div
+            className="absolute top-[10px] left-[70px] h-[180px] w-[180px] rounded-full border border-ink"
+            style={{ background: "radial-gradient(circle, #f4f1ea 0 3%, #c0271b 3.5% 17%, #f4f1ea 17.5% 100%)" }}
+          />
+          <div className="absolute top-0 left-0 h-[200px] w-[200px] border border-ink bg-paper" />
+        </div>
+        <ShelfMeta left="MU–0000" right="12″ · 33⅓" />
+      </div>
+      <div className="flex flex-col gap-2.5">
+        <div className="flex h-[200px] items-end">
+          <div className="h-[200px] w-[134px] border border-l-8 border-ink" />
+        </div>
+        <ShelfMeta left="VI–0000" right="4K · BD · DVD" />
+      </div>
+      <div className="flex flex-col gap-2.5">
+        <div className="flex h-[200px] items-end gap-[18px]">
+          <div className="h-[172px] w-[136px] border border-t-[10px] border-ink" />
+          <div className="h-[172px] w-[106px] border border-ink border-t-[10px] border-t-signal" />
+        </div>
+        <ShelfMeta left="GA–0000" right="PS5 · Switch" />
+      </div>
+    </section>
+  );
+}
+
+function ShelfMeta({ left, right }) {
+  return (
+    <div className="flex justify-between border-t border-rule pt-2 font-catalog text-[11px] text-muted">
+      <span>{left}</span>
+      <span>{right}</span>
+    </div>
+  );
+}

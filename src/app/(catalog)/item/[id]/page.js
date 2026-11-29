@@ -4,14 +4,15 @@ import CoverArt, { gameCaseOf } from "@/components/vault/CoverArt";
 import { StatusChip } from "@/components/vault/MediaCard";
 import { CATEGORIES, PLAY_STATUSES, catalogNumbers, displayCreator, displayTitle, formatGroup, mediaTypeOf } from "@/lib/media";
 import { playStatusOf } from "@/lib/catalog";
-import { getCatalogIndex, getRecord } from "@/lib/recordsRest";
+import { getCatalogIndex, getRecord } from "@/lib/records";
+import { requireUser } from "@/lib/auth";
 import { getRelease, musicBrainzReleaseUrl, musicBrainzSearchUrl } from "@/lib/providers/musicbrainz";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }) {
   const { id } = await params;
-  const { record } = await getRecord(id);
+  const { record } = await getRecord(id); // null when signed out: no title leaks
   if (!record) return { title: "Not found · Vault" };
   const creator = displayCreator(record);
   return {
@@ -112,6 +113,7 @@ function breadcrumbMiddle(r, type) {
 
 export default async function ItemPage({ params }) {
   const { id } = await params;
+  await requireUser(`/item/${id}`);
   const [{ record: r, error }, index] = await Promise.all([getRecord(id), getCatalogIndex()]);
 
   if (!r && error) {

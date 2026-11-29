@@ -17,9 +17,13 @@ export default function Dashboard({ initialRecords = [] }) {
     const supabase = supabaseBrowser();
 
     async function refresh() {
+      // Only the signed-in user's own rows (separate vaults per account).
+      const { data: { user } = { user: null } } = await supabase.auth.getUser();
+      if (!user) return;
       const { data, error } = await supabase
         .from(RECORDS_TABLE)
         .select("id,artist,album,year,quantity,format,is_special,is_favorite,created_at,updated_at,genre,media_type,is_wishlist")
+        .eq("owner_id", user.id)
         .order("created_at", { ascending: false })
         .limit(5000);
       // Vinyl dashboard: only owned music (video/games/wishlist live in the same table).
@@ -155,6 +159,7 @@ export default function Dashboard({ initialRecords = [] }) {
       const { data, error } = await supabase
         .from(RECORDS_TABLE)
         .select("cost_cents,quantity,media_type,is_wishlist")
+        .eq("owner_id", session.user.id)
         .not("cost_cents","is", null)
         .limit(5000);
       if (error || !mounted) return;
