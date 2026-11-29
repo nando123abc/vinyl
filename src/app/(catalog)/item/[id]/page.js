@@ -8,6 +8,8 @@ import { playStatusOf } from "@/lib/catalog";
 import { getCatalogIndex, getRecord } from "@/lib/records";
 import { requireUser } from "@/lib/auth";
 import { getRelease, musicBrainzReleaseUrl, musicBrainzSearchUrl } from "@/lib/providers/musicbrainz";
+import { RELEASE_TYPES, copySummary, isUnclassifiedSpecial, releaseTypeOf } from "@/lib/copy";
+import { money, unitPrice } from "@/lib/spending";
 
 export const dynamic = "force-dynamic";
 
@@ -80,6 +82,15 @@ function buildFacts(r, type, release) {
       ["Added", added, true],
     ];
   }
+  // What makes this copy special, then what you paid (private: only the owner sees this page).
+  const rt = releaseTypeOf(r);
+  const price = unitPrice(r);
+  rows.push(
+    ["Release", rt !== "official" ? RELEASE_TYPES.find((t) => t.id === rt)?.label : null],
+    ["Copy", copySummary(r) || (isUnclassifiedSpecial(r) ? "Special (not classified)" : null)],
+    ["Paid", price != null ? money(price) : null],
+    ["Purchased from", r.purchased_from]
+  );
   return rows
     .filter(([, v, always]) => always || (v != null && v !== ""))
     .map(([k, v]) => ({ k, v: v == null || v === "" ? "—" : String(v) }));
@@ -91,6 +102,7 @@ function buildLinks(r, type) {
     const q = [r.artist, r.album].filter(Boolean).join(" ");
     if (r.spotify_url) links.push({ label: "Open in Spotify", href: r.spotify_url });
     else if (q) links.push({ label: "Search on Spotify", href: `https://open.spotify.com/search/${encodeURIComponent(q)}` });
+    if (r.discogs_id) links.push({ label: "View on Discogs", href: `https://www.discogs.com/release/${r.discogs_id}` });
     links.push(
       r.musicbrainz_release_id
         ? { label: "View on MusicBrainz", href: musicBrainzReleaseUrl(r.musicbrainz_release_id) }
@@ -193,7 +205,11 @@ export default async function ItemPage({ params }) {
             {facts.map((f) => (
               <div key={f.k} className="flex justify-between gap-3 border-b border-rule py-2.5">
                 <dt className="font-catalog text-xs text-muted">{f.k}</dt>
-                <dd className={`text-right font-semibold ${f.k === "Format" && f.v === "4K UHD" ? "text-signal" : ""}`}>
+                <dd
+                  className={`text-right font-semibold ${
+                    (f.k === "Format" && f.v === "4K UHD") || (f.k === "Release" && /unofficial|reproduction/i.test(f.v)) ? "text-signal" : ""
+                  }`}
+                >
                   {f.v}
                 </dd>
               </div>

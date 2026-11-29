@@ -2,6 +2,7 @@
 import { useMemo } from "react";
 import { PLAY_STATUSES, VIDEO_TYPES } from "@/lib/media";
 import { TODO_FILTERS, formatOptions, genreOptions, matchesFormat, platformOptions } from "@/lib/catalog";
+import { isSpecial } from "@/lib/copy";
 
 const SEARCH_PLACEHOLDER = {
   music: "Search artist, album, catalogue no.",
@@ -50,6 +51,13 @@ export default function FilterBar({ category, controls, items, onChange }) {
   const sortLabels = category === "music" ? SORT_LABELS.music : SORT_LABELS.other;
 
   const todo = TODO_FILTERS[controls.todo];
+  const specialCount = items.filter(isSpecial).length;
+  const specialChip =
+    specialCount > 0 || controls.special ? (
+      <Filter pressed={controls.special} count={specialCount} onClick={() => onChange({ special: !controls.special })}>
+        Special
+      </Filter>
+    ) : null;
 
   return (
     <div className="border-t border-b border-t-ink border-b-rule">
@@ -96,7 +104,7 @@ export default function FilterBar({ category, controls, items, onChange }) {
 
           {category === "game" ? (
             <>
-              <Filter pressed={!controls.platform} count={items.length} onClick={() => onChange({ platform: "" })}>
+              <Filter pressed={!controls.platform && !controls.special} count={items.length} onClick={() => onChange({ platform: "", special: false })}>
                 All
               </Filter>
               {platforms.map((p) => (
@@ -109,6 +117,7 @@ export default function FilterBar({ category, controls, items, onChange }) {
                   {p.value}
                 </Filter>
               ))}
+              {specialChip}
               <Divider />
               <MonoSelect
                 label="Status"
@@ -141,6 +150,7 @@ export default function FilterBar({ category, controls, items, onChange }) {
                   {legacyFormat}
                 </Filter>
               ) : null}
+              {category === "video" ? specialChip : null}
               {category === "music" ? (
                 <>
                   <Filter
@@ -150,15 +160,7 @@ export default function FilterBar({ category, controls, items, onChange }) {
                   >
                     Favourites
                   </Filter>
-                  {items.some((r) => r.is_special) || controls.special ? (
-                    <Filter
-                      pressed={controls.special}
-                      count={items.filter((r) => r.is_special).length}
-                      onClick={() => onChange({ special: !controls.special })}
-                    >
-                      Special
-                    </Filter>
-                  ) : null}
+                  {specialChip}
                   {genres.length > 0 || controls.genre ? (
                     <>
                       <Divider />

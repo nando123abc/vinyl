@@ -2,7 +2,8 @@ import ManageTable from "@/components/vault/admin/ManageTable";
 import { requireUser } from "@/lib/auth";
 import { listRecords } from "@/lib/records";
 import { readManageParams } from "@/lib/manage";
-import { catalogNumbers } from "@/lib/media";
+import { catalogNumbers, mediaTypeOf } from "@/lib/media";
+import { requireSetup } from "@/lib/profile";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Manage · Vault" };
@@ -29,13 +30,24 @@ const COLUMNS = [
   "cover_url",
   "created_at",
   "updated_at",
+  "quantity",
+  "is_special",
+  "release_type",
+  "variants",
+  "edition_number",
+  "price_paid",
+  "cost_cents",
+  "purchased_from",
 ];
 
 export default async function ManagePage({ searchParams }) {
   await requireUser("/admin/manage");
   const sp = await searchParams;
-  const { data: rows, error } = await listRecords(COLUMNS);
-  const numbers = Object.fromEntries(catalogNumbers(rows));
+  const { enabled_types: enabled } = await requireSetup("/admin/manage");
+  const { data: allRows, error } = await listRecords(COLUMNS);
+  // Catalogue numbers come from the whole vault so they match the catalogue.
+  const numbers = Object.fromEntries(catalogNumbers(allRows));
+  const rows = allRows.filter((r) => enabled.includes(mediaTypeOf(r)));
 
   return (
     <main className="tabular-nums">
@@ -44,7 +56,7 @@ export default async function ManagePage({ searchParams }) {
           Couldn&apos;t load your collection: {error}
         </div>
       ) : null}
-      <ManageTable rows={rows} numbers={numbers} initialParams={readManageParams(sp)} />
+      <ManageTable rows={rows} numbers={numbers} initialParams={readManageParams(sp)} enabledTypes={enabled} />
     </main>
   );
 }

@@ -1,9 +1,12 @@
-// GET /api/lookup/music?q=kind of blue                         → { results: [...] }  (MusicBrainz search)
+// GET /api/lookup/music?q=kind of blue[&source=discogs|musicbrainz] → { results: [...] }
+//   Discogs is the default when DISCOGS_TOKEN is set (better pressing / variant data),
+//   otherwise MusicBrainz.
 // GET /api/lookup/music?id=<mbid>&rg=<rgid>&artist=…&album=…    → { result: { cover_url } }
 //   Cover for a picked release: Cover Art Archive (release, then release group), then the same
 //   Spotify / iTunes resolver the classic admin's "Find cover" uses.
 // Owners only (session cookie). MusicBrainz is rate limited, so searches are throttled + cached.
 import { searchReleases, coverArtFor, MusicBrainzBusyError } from "@/lib/providers/musicbrainz";
+import { searchDiscogs, discogsConfigured, DiscogsBusyError } from "@/lib/providers/discogs";
 import { resolveCoverUrl } from "@/lib/coverResolver";
 import { adminLookup, json, readQuery } from "@/lib/lookupRoute";
 
@@ -29,11 +32,13 @@ export async function GET(request) {
       }
       const { q, error } = readQuery(sp);
       if (error) return error;
+      const useDiscogs = sp.get("source") !== "musicbrainz" && discogsConfigured();
       try {
-        return json({ results: await searchReleases(q) });
+        return json({ source: useDiscogs ? "discogs" : "musicbrainz", results: useDiscogs ? await searchDiscogs(q) : await searchReleases(q) });
       } catch (err) {
-        if (err instanceof MusicBrainzBusyError) {
-          return json({ error: "busy", message: "MusicBrainz is busy. Wait a moment and try again." }, 503);
+        if (err instanceof MusicBrainzBusyError || err instanceof DiscogsBusyError) {
+          const name = useDiscogs ? "Discogs" : "MusicBrainz";
+          return json({ error: "busy", message: `${name} is busy. Wait a moment and try again.` }, 503);
         }
         throw err;
       }

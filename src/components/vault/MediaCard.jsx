@@ -2,6 +2,7 @@ import Link from "next/link";
 import CoverArt from "./CoverArt";
 import { cardMeta, cardSubtitle, displayTitle, mediaTypeOf } from "@/lib/media";
 import { playStatusOf } from "@/lib/catalog";
+import { copyTags } from "@/lib/copy";
 
 const STATUS_STYLE = {
   finished: { label: "Finished", className: "border-ink text-ink" },
@@ -40,9 +41,26 @@ export default function MediaCard({ item, catNo, eager = false, anchorId }) {
           <Link href={href}>{title}</Link>
         </h3>
         <p className={`text-[#4a463f] ${type === "music" ? "" : "text-sm"}`}>{cardSubtitle(item)}</p>
+        <CopyTags item={item} />
         {type === "game" ? <StatusChip status={playStatusOf(item)} /> : null}
       </div>
     </article>
+  );
+}
+
+/** Mono special-copy tags, e.g. "SIGNED · LTD 142/500" (unofficial / repro in red). */
+export function CopyTags({ item, className = "mt-1" }) {
+  const tags = copyTags(item);
+  if (!tags.length) return null;
+  return (
+    <p className={`font-catalog text-[11px] tracking-wide ${className}`}>
+      {tags.map((t, i) => (
+        <span key={t.text} className={t.warn ? "text-signal" : "text-ink"}>
+          {i > 0 ? <span className="text-muted"> · </span> : null}
+          {t.text}
+        </span>
+      ))}
+    </p>
   );
 }
 

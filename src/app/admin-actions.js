@@ -45,7 +45,7 @@ export async function saveItem(form, { allowDuplicate = false } = {}) {
   if (!allowDuplicate) {
     const { data: rows } = await s.supabase
       .from(RECORDS_TABLE)
-      .select("id,media_type,format,platform,musicbrainz_release_id,tmdb_id,igdb_id")
+      .select("id,media_type,format,platform,musicbrainz_release_id,discogs_id,tmdb_id,igdb_id")
       .eq("owner_id", s.user.id);
     const dup = findDuplicate(form, rows || []);
     if (dup) {
@@ -150,4 +150,18 @@ export async function duplicateItem(id) {
   if (insertError) return { ok: false, error: insertError.message };
   revalidate([data.id]);
   return { ok: true, id: data.id };
+}
+
+/** Save which collections this account uses (Settings and first-sign-in setup). */
+export async function saveCollections(types) {
+  const s = await session();
+  if (!s) return { ok: false, error: "Your session has expired. Sign in again." };
+  const enabled = ["music", "video", "game"].filter((t) => Array.isArray(types) && types.includes(t));
+  if (!enabled.length) return { ok: false, error: "Pick at least one collection." };
+  const { error } = await s.supabase
+    .from("profiles")
+    .upsert({ user_id: s.user.id, enabled_types: enabled, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/", "layout");
+  return { ok: true, enabled };
 }

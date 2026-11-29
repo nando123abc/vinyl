@@ -8,6 +8,8 @@ import { deleteItems, duplicateItem, updateItems } from "@/app/admin-actions";
 import { displayCreator, displayTitle, mediaTypeOf } from "@/lib/media";
 import { normalizeCoverUrl } from "@/lib/covers";
 import { TODO_FILTERS } from "@/lib/catalog";
+import { copyTags } from "@/lib/copy";
+import { money, unitPrice } from "@/lib/spending";
 import {
   NOT_SET,
   PAGE_SIZE,
@@ -24,7 +26,7 @@ const THUMB_W = { music: 44, video: 30, game: 35 };
 const shortDate = (v) =>
   v ? new Date(v).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : "—";
 
-export default function ManageTable({ rows, numbers, initialParams }) {
+export default function ManageTable({ rows, numbers, initialParams, enabledTypes = ["music", "video", "game"] }) {
   const router = useRouter();
   const [params, setParams] = useState(initialParams);
   const [selected, setSelected] = useState(() => new Set());
@@ -126,7 +128,7 @@ export default function ManageTable({ rows, numbers, initialParams }) {
       {/* Views + search */}
       <div className="flex flex-col gap-y-1 border-t border-b border-t-ink border-b-rule py-1.5 lg:flex-row lg:items-center lg:gap-x-5">
         <div className="-mx-4 flex items-center gap-5 overflow-x-auto px-4 lg:mx-0 lg:px-0">
-          {VIEWS.map((v) => (
+          {VIEWS.filter((v) => !["music", "video", "game"].includes(v.id) || (enabledTypes.length > 1 && enabledTypes.includes(v.id))).map((v) => (
             <button
               key={v.id}
               type="button"
@@ -254,7 +256,7 @@ export default function ManageTable({ rows, numbers, initialParams }) {
 
       {/* Table */}
       <div className="overflow-x-auto" role="region" aria-label="Collection" tabIndex={0}>
-        <table className="w-full min-w-[980px] border-collapse">
+        <table className="w-full min-w-[1060px] border-collapse">
           <thead>
             <tr className="border-b border-ink text-left font-catalog text-[11px] text-muted">
               <th scope="col" className="w-7 py-3 pr-2 pl-1 font-normal">
@@ -266,7 +268,7 @@ export default function ManageTable({ rows, numbers, initialParams }) {
                   className="h-4 w-4 accent-[#111]"
                 />
               </th>
-              {["No.", "Title", "Format", "Location", "Condition", "Flags", "Updated"].map((h) => (
+              {["No.", "Title", "Format", "Location", "Condition", "Paid", "Flags", "Updated"].map((h) => (
                 <th key={h} scope="col" className="px-2 py-3 font-normal">
                   {h}
                 </th>
@@ -279,7 +281,7 @@ export default function ManageTable({ rows, numbers, initialParams }) {
           <tbody>
             {pageRows.length === 0 ? (
               <tr>
-                <td colSpan={9} className="py-12 text-center text-muted">
+                <td colSpan={10} className="py-12 text-center text-muted">
                   Nothing matches. {rows.length === 0 ? <Link href="/admin/new" className="underline">Add your first item</Link> : null}
                 </td>
               </tr>
@@ -352,6 +354,8 @@ function Row({ r, number, checked, onToggle, onDuplicate, onWishlist, onDelete }
   const title = displayTitle(r);
   const cond = type === "music" ? [r.media_grade, r.sleeve_grade].filter(Boolean).join(" / ") : r.condition;
   const flags = [r.is_favorite ? "♥" : null, r.lent_to ? "LENT" : null, r.is_wishlist ? "WISH" : null].filter(Boolean).join(" ");
+  const tags = copyTags(r, 2);
+  const price = unitPrice(r);
   const sub = type === "music" ? displayCreator(r) : [displayCreator(r), r.year].filter(Boolean).join(", ");
 
   return (
@@ -380,7 +384,22 @@ function Row({ r, number, checked, onToggle, onDuplicate, onWishlist, onDelete }
       <td className="p-2 text-sm">{[formatOf(r), r.edition].filter(Boolean).join(" · ") || "—"}</td>
       <td className={`p-2 text-sm ${r.location ? "" : "text-signal"}`}>{r.location || "Not set"}</td>
       <td className="p-2 text-sm">{cond || "—"}</td>
-      <td className="p-2 font-catalog text-[11px] whitespace-nowrap text-signal">{flags}</td>
+      <td className={`p-2 text-right font-catalog text-xs whitespace-nowrap ${price == null && !r.is_wishlist ? "text-muted" : ""}`}>
+        {price == null ? "—" : money(price)}
+      </td>
+      <td className="p-2 font-catalog text-[11px] whitespace-nowrap">
+        <span className="text-signal">{flags}</span>
+        {tags.length ? (
+          <span className="block">
+            {tags.map((t, i) => (
+              <span key={t.text} className={t.warn ? "text-signal" : "text-ink"}>
+                {i ? " · " : ""}
+                {t.text}
+              </span>
+            ))}
+          </span>
+        ) : null}
+      </td>
       <td className="p-2 font-catalog text-xs whitespace-nowrap text-muted">{shortDate(r.updated_at || r.created_at)}</td>
       <td className="py-2 pr-1 pl-2 text-right whitespace-nowrap">
         <Link href={`/admin/${r.id}/edit`} className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">

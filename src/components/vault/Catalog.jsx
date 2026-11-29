@@ -25,7 +25,7 @@ const EMPTY_COPY = {
   game: "No games catalogued yet.",
 };
 
-export default function Catalog({ initialRecords = [], initialControls = {} }) {
+export default function Catalog({ initialRecords = [], initialControls = {}, enabledTypes = ["music", "video", "game"] }) {
   const [controls, setControls] = useState(() => ({
     c: "music",
     q: "",
@@ -105,6 +105,7 @@ export default function Catalog({ initialRecords = [], initialControls = {} }) {
         stats={stats}
         onSelect={selectCategory}
         panelId={panelId}
+        enabledTypes={enabledTypes}
       />
 
       <div id={panelId} role="tabpanel" aria-labelledby={`catalog-tab-${category}`}>

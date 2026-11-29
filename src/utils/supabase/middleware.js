@@ -9,7 +9,7 @@ const supabaseKey =
 
 // Signed-in only pages. Signed-out visitors are sent to the front page with ?next= so they
 // return here after signing in. (Pages also check server-side; this is the first gate.)
-const PROTECTED = [/^\/dashboard(\/|$)/, /^\/admin(\/|$)/, /^\/item(\/|$)/];
+const PROTECTED = [/^\/dashboard(\/|$)/, /^\/admin(\/|$)/, /^\/item(\/|$)/, /^\/settings(\/|$)/, /^\/setup(\/|$)/];
 
 export const updateSession = async (request) => {
   let supabaseResponse = NextResponse.next({

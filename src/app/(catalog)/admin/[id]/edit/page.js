@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { getFormContext, getFullRecord } from "@/lib/records";
 import { recordToForm } from "@/lib/adminRecords";
 import { catalogNumbers, displayTitle } from "@/lib/media";
+import { discogsConfigured } from "@/lib/providers/discogs";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,13 @@ export default async function EditPage({ params }) {
           Edit {displayTitle(record)}
         </h1>
       </section>
-      <ItemForm mode="edit" initialForm={recordToForm(record)} itemNumber={itemNumber} locations={ctx.locations} />
+      <ItemForm
+        mode="edit"
+        initialForm={recordToForm(record)}
+        itemNumber={itemNumber}
+        locations={ctx.locations}
+        musicSources={discogsConfigured() ? ["discogs", "musicbrainz"] : ["musicbrainz"]}
+      />
     </main>
   );
 }

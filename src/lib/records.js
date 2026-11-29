@@ -43,6 +43,13 @@ export const LIST_COLUMNS = [
   // for the ?todo= "needs attention" filters
   "media_grade",
   "lent_to",
+  // From 20261201_copy_details_profiles.sql: special-copy tags on cards
+  "release_type",
+  "variants",
+  "edition_number",
+  // for the "No price recorded" filter
+  "price_paid",
+  "cost_cents",
 ];
 
 export const DETAIL_COLUMNS = [
@@ -58,7 +65,9 @@ export const DETAIL_COLUMNS = [
   "tmdb_type",
   // From 20261130_accounts.sql
   "acquired_on",
-  "price_paid",
+  // From 20261201_copy_details_profiles.sql
+  "discogs_id",
+  "purchased_from",
 ];
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

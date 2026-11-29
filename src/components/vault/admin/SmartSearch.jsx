@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 
 const SOURCE = { music: "MusicBrainz", video: "TMDB", game: "IGDB" };
+const MUSIC_SOURCE_LABEL = { discogs: "Discogs", musicbrainz: "MusicBrainz" };
 // MusicBrainz allows ~1 request/second, so music waits a little longer and needs 3 characters.
 const DEBOUNCE = { music: 550, video: 300, game: 300 };
 const MIN_CHARS = { music: 3, video: 2, game: 2 };
@@ -14,6 +15,14 @@ const ERROR_COPY = {
 
 /** Normalised row for display: { key, title, meta, thumb }. */
 function describe(type, r) {
+  if (type === "music" && r.source === "discogs") {
+    return {
+      key: `d-${r.discogs_id}`,
+      title: r.album,
+      meta: [r.artist, r.year, r.format, r.country].filter(Boolean).join(" · "),
+      thumb: r.thumb_url,
+    };
+  }
   if (type === "music") {
     return {
       key: r.musicbrainz_release_id,
@@ -42,11 +51,13 @@ function describe(type, r) {
  * Step 02 — search as you type against /api/lookup/{type}. Calls onPick(result) with the raw
  * normalised result; the parent fills the form. onManual() switches to manual entry.
  */
-export default function SmartSearch({ type, pickedKey, onPick, onManual, initialQuery = "" }) {
+export default function SmartSearch({ type, pickedKey, onPick, onManual, initialQuery = "", sources = null }) {
   const [query, setQuery] = useState(initialQuery);
   const [state, setState] = useState({ status: "idle", results: [], error: "" });
+  const [musicSource, setMusicSource] = useState(() => (sources && sources[0]) || "musicbrainz");
   const reqId = useRef(0);
-  const source = SOURCE[type];
+  const listRef = useRef(null);
+  const source = type === "music" ? MUSIC_SOURCE_LABEL[musicSource] : SOURCE[type];
 
   useEffect(() => {
     const q = query.trim();
@@ -56,7 +67,8 @@ export default function SmartSearch({ type, pickedKey, onPick, onManual, initial
     const timer = setTimeout(async () => {
       setState((s) => ({ ...s, status: "loading", error: "" }));
       try {
-        const res = await fetch(`/api/lookup/${type}?q=${encodeURIComponent(q)}`, { signal: controller.signal });
+        const src = type === "music" ? `&source=${musicSource}` : "";
+        const res = await fetch(`/api/lookup/${type}?q=${encodeURIComponent(q)}${src}`, { signal: controller.signal });
         const body = await res.json().catch(() => ({}));
         if (id !== reqId.current) return; // a newer search is in flight
         if (!res.ok) {
@@ -78,14 +90,31 @@ export default function SmartSearch({ type, pickedKey, onPick, onManual, initial
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, type, source]);
+  }, [query, type, source, musicSource]);
 
   const tooShort = query.trim().length < MIN_CHARS[type];
   const rows = tooShort ? [] : state.results.map((r) => ({ raw: r, ...describe(type, r) }));
 
   return (
     <div className="flex flex-col gap-3">
-      <span className="font-catalog text-xs text-muted">02 — Find it on {source}</span>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <span className="font-catalog text-xs text-muted">02 — Find it on {source}</span>
+        {sources && sources.length > 1 ? (
+          <span role="group" aria-label="Search source" className="flex gap-3 font-catalog text-[11px]">
+            {sources.map((s) => (
+              <button
+                key={s}
+                type="button"
+                aria-pressed={musicSource === s}
+                onClick={() => setMusicSource(s)}
+                className={`min-h-8 ${musicSource === s ? "text-ink underline underline-offset-4" : "text-muted hover:text-ink"}`}
+              >
+                {MUSIC_SOURCE_LABEL[s]}
+              </button>
+            ))}
+          </span>
+        ) : null}
+      </div>
       <label className="flex h-11 items-center gap-2 border-b-2 border-ink">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
           <circle cx="11" cy="11" r="7" />
@@ -96,6 +125,16 @@ export default function SmartSearch({ type, pickedKey, onPick, onManual, initial
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            // Enter picks the top result; ↓ moves into the list.
+            if (e.key === "Enter" && rows.length) {
+              e.preventDefault();
+              onPick(rows[0].raw);
+            } else if (e.key === "ArrowDown" && rows.length) {
+              e.preventDefault();
+              listRef.current?.querySelector("button")?.focus();
+            }
+          }}
           placeholder={type === "music" ? "Album or artist…" : type === "video" ? "Film or series…" : "Game title…"}
           autoComplete="off"
           className="min-w-0 flex-1 bg-transparent text-[17px] font-semibold text-ink outline-none"
@@ -120,7 +159,21 @@ export default function SmartSearch({ type, pickedKey, onPick, onManual, initial
       ) : null}
 
       {rows.length > 0 ? (
-        <ul role="listbox" aria-label={`${source} results`} className="flex max-h-[420px] flex-col overflow-y-auto">
+        <ul
+          ref={listRef}
+          role="listbox"
+          aria-label={`${source} results`}
+          className="flex max-h-[420px] flex-col overflow-y-auto"
+          onKeyDown={(e) => {
+            if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+            e.preventDefault();
+            const buttons = [...e.currentTarget.querySelectorAll("button")];
+            const i = buttons.indexOf(document.activeElement);
+            const next = e.key === "ArrowDown" ? Math.min(i + 1, buttons.length - 1) : i - 1;
+            if (next < 0) e.currentTarget.parentElement.querySelector("input")?.focus();
+            else buttons[next]?.focus();
+          }}
+        >
           {rows.map((r) => {
             const on = r.key === pickedKey;
             return (

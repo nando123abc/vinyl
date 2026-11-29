@@ -2,12 +2,13 @@
 import { useRef } from "react";
 import { CATEGORIES } from "@/lib/media";
 
-export default function CategoryTabs({ category, counts, stats, onSelect, panelId }) {
+export default function CategoryTabs({ category, counts, stats, onSelect, panelId, enabledTypes = ["music", "video", "game"] }) {
   const tabRefs = useRef({});
+  const cats = CATEGORIES.filter((c) => enabledTypes.includes(c.id));
 
   // WAI-ARIA tabs: arrow keys move between tabs, Home/End jump to the ends.
   const onKeyDown = (e) => {
-    const ids = CATEGORIES.map((c) => c.id);
+    const ids = cats.map((c) => c.id);
     const i = ids.indexOf(category);
     let next = null;
     if (e.key === "ArrowRight") next = ids[(i + 1) % ids.length];
@@ -28,7 +29,7 @@ export default function CategoryTabs({ category, counts, stats, onSelect, panelI
         className="-mx-4 flex max-w-[calc(100%+2rem)] items-baseline gap-4 overflow-x-auto px-4 pt-2 md:mx-0 md:max-w-full md:gap-8 md:overflow-visible md:px-0"
         onKeyDown={onKeyDown}
       >
-        {CATEGORIES.map(({ id, label }) => {
+        {cats.map(({ id, label }) => {
           const selected = id === category;
           return (
             <button

@@ -42,7 +42,11 @@ export default function SiteHeader({ signedIn = false }) {
           <span className="sm:hidden">Add</span>
           <span className="hidden sm:inline">Add to catalogue</span>
         </Link>
-        <form action={signOut}>
+        <Link href="/settings" className="inline-flex min-h-11 items-center font-medium">
+          Settings
+        </Link>
+        {/* On phones, Sign out lives on the Settings page to keep the header on one line. */}
+        <form action={signOut} className="hidden sm:block">
           <button type="submit" className="inline-flex min-h-11 items-center font-medium hover:text-signal">
             Sign out
           </button>

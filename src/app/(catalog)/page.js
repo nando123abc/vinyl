@@ -4,6 +4,8 @@ import Welcome from "@/components/vault/Welcome";
 import { readControls } from "@/lib/catalog";
 import { getUser, safeNext } from "@/lib/auth";
 import { listRecords } from "@/lib/records";
+import { requireSetup } from "@/lib/profile";
+import { mediaTypeOf } from "@/lib/media";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +23,12 @@ export default async function Home({ searchParams }) {
     );
   }
 
-  const { data: records, error } = await listRecords();
+  const { enabled_types: enabled } = await requireSetup("/");
+  const { data: all, error } = await listRecords();
+  // Only the collections this account has switched on.
+  const records = all.filter((r) => enabled.includes(mediaTypeOf(r)));
+  const controls = readControls(sp);
+  if (!enabled.includes(controls.c)) controls.c = enabled[0];
   const warningMessage = error ? `Catalogue is temporarily unavailable: ${error}` : "";
 
   return (
@@ -31,7 +38,7 @@ export default async function Home({ searchParams }) {
           {warningMessage}
         </div>
       ) : null}
-      <Catalog initialRecords={records} initialControls={readControls(sp)} />
+      <Catalog initialRecords={records} initialControls={controls} enabledTypes={enabled} />
     </main>
   );
 }

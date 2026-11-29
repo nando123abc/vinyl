@@ -2,6 +2,8 @@
 // "current view" CSV export (server), so both apply exactly the same rules.
 import { displayCreator, displayTitle, mediaTypeOf } from "@/lib/media";
 import { TODO_FILTERS } from "@/lib/catalog";
+import { isSpecial } from "@/lib/copy";
+import { unitPrice } from "@/lib/spending";
 
 export const VIEWS = [
   { id: "all", label: "All" },
@@ -9,6 +11,7 @@ export const VIEWS = [
   { id: "video", label: "Video" },
   { id: "game", label: "Games" },
   { id: "wishlist", label: "Wishlist" },
+  { id: "special", label: "Special copies" },
   { id: "attention", label: "Needs attention", warn: true },
 ];
 
@@ -17,6 +20,7 @@ export const SORTS = [
   { id: "added", label: "Recently added" },
   { id: "title", label: "Title A–Z" },
   { id: "number", label: "Catalogue no." },
+  { id: "price", label: "Price (high → low)" },
 ];
 
 export const NOT_SET = "__none__";
@@ -32,6 +36,7 @@ function inView(r, view, todo) {
   if (r.is_wishlist) return false;
   if (view === "attention") return todo && TODO_FILTERS[todo] ? TODO_FILTERS[todo].test(r) : needsAttention(r);
   if (view === "all") return true;
+  if (view === "special") return isSpecial(r);
   return mediaTypeOf(r) === view;
 }
 
@@ -92,6 +97,8 @@ export function filterManage(rows, p, numbers) {
       return out.sort((a, b) => ts(b.created_at) - ts(a.created_at));
     case "title":
       return out.sort((a, b) => collator.compare(displayTitle(a).replace(/^the\s+/i, ""), displayTitle(b).replace(/^the\s+/i, "")));
+    case "price":
+      return out.sort((a, b) => (unitPrice(b) ?? -1) - (unitPrice(a) ?? -1));
     case "number":
       return out.sort((a, b) => collator.compare(numbers?.get(a.id) || "~", numbers?.get(b.id) || "~"));
     default:

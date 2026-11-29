@@ -10,6 +10,7 @@ import {
   formatGroup,
   mediaTypeOf,
 } from "@/lib/media";
+import { isSpecial, isUnclassifiedSpecial } from "@/lib/copy";
 
 export const SORTS = ["artist-asc", "artist-desc", "year-asc", "year-desc", "recent"];
 export const DEFAULT_SORT = "artist-asc";
@@ -24,6 +25,8 @@ export const TODO_FILTERS = {
   "no-grade": { label: "Records without grades", test: (r) => mediaTypeOf(r) === "music" && !r.media_grade },
   "no-location": { label: "No shelf location", test: (r) => !r.location },
   lent: { label: "Lent out", test: (r) => !!r.lent_to },
+  "special-unclassified": { label: "Special, not classified", test: (r) => isUnclassifiedSpecial(r) },
+  "no-price": { label: "No price recorded", test: (r) => !r.is_wishlist && r.price_paid == null && r.cost_cents == null },
 };
 
 /** Old links used `sort=artist` / `sort=year`; anything unknown falls back to A–Z. */
@@ -121,7 +124,7 @@ export function filterItems(items, c, catNumbers) {
       if (!hay.includes(q)) return false;
     }
     if (c.favs && !r.is_favorite) return false;
-    if (c.special && !r.is_special) return false;
+    if (c.special && !isSpecial(r)) return false;
     if (c.format && !matchesFormat(r, c.format)) return false;
     if (c.genre && (r.genre || "") !== c.genre) return false;
     if (c.type && r.sub_type !== c.type) return false;

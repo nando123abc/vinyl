@@ -8,8 +8,8 @@ export default function SiteFooter({ compact = false }) {
     return (
       <footer className="mt-4 flex flex-wrap justify-between gap-3 border-t border-rule pt-4 font-catalog text-[11px] text-muted">
         <span>
-          Metadata from MusicBrainz, TMDB and IGDB. This product uses the TMDB API but is not endorsed or certified by
-          TMDB.
+          Metadata from Discogs, MusicBrainz, TMDB and IGDB. This product uses the TMDB API but is not endorsed or
+          certified by TMDB.
         </span>
         <span>© Vault</span>
       </footer>
@@ -23,7 +23,8 @@ export default function SiteFooter({ compact = false }) {
           Music metadata and cover art from{" "}
           <a href="https://musicbrainz.org" className="underline underline-offset-4">MusicBrainz</a>,{" "}
           <a href="https://coverartarchive.org" className="underline underline-offset-4">Cover Art Archive</a>, Spotify
-          and Apple Music.
+          and Apple Music. Data provided by{" "}
+          <a href="https://www.discogs.com" className="underline underline-offset-4">Discogs</a>.
         </p>
         <div className="flex flex-col items-start gap-2">
           <a href="https://www.themoviedb.org" aria-label="The Movie Database (TMDB)" className="inline-flex min-h-11 items-center">

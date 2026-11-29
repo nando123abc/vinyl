@@ -16,6 +16,11 @@ export function emptyForm(type) {
     media_grade: "",
     sleeve_grade: "",
     musicbrainz_release_id: "",
+    discogs_id: "",
+    // what makes this copy special
+    release_type: "official",
+    variants: [],
+    edition_number: "",
     // video + games
     title: "",
     creator: "",
@@ -33,6 +38,7 @@ export function emptyForm(type) {
     lent_to: "",
     acquired_on: "",
     price_paid: "",
+    purchased_from: "",
     // video
     sub_type: type === "video" ? "movie" : "",
     tmdb_id: "",
@@ -57,8 +63,10 @@ export function recordToForm(r) {
   for (const key of Object.keys(base)) {
     const v = r[key];
     if (typeof base[key] === "boolean") out[key] = !!v;
+    else if (Array.isArray(base[key])) out[key] = Array.isArray(v) ? v.filter(Boolean) : [];
     else out[key] = v == null ? "" : String(v);
   }
+  if (!["official", "unofficial", "reproduction", "promo"].includes(out.release_type)) out.release_type = "official";
   out.id = r.id;
   out.media_type = type;
   if (!out.quantity) out.quantity = "1";
@@ -127,6 +135,8 @@ export function validateForm(f) {
 export function buildPayload(f) {
   const type = f.media_type;
   const price = money(f.price_paid);
+  const variants = [...new Set((Array.isArray(f.variants) ? f.variants : []).map((v) => String(v).trim()).filter(Boolean))].slice(0, 20);
+  const special = variants.length > 0 || (f.release_type && f.release_type !== "official") || !!f.is_special;
   const common = {
     media_type: type,
     year: int(f.year),
@@ -141,6 +151,12 @@ export function buildPayload(f) {
     lent_to: text(f.lent_to),
     acquired_on: text(f.acquired_on),
     price_paid: price,
+    purchased_from: text(f.purchased_from),
+    release_type: ["official", "unofficial", "reproduction", "promo"].includes(f.release_type) ? f.release_type : "official",
+    variants: variants,
+    edition_number: text(f.edition_number),
+    // The classic "Special" flag follows the copy details (or stays on if set by the classic admin).
+    is_special: special,
     // Keep the classic admin's cost (cents) in sync so its spend figures stay right.
     cost_cents: price == null ? null : Math.round(price * 100),
     // `format` always sent: the column defaults to 'LP', which is wrong for video/games.
@@ -154,10 +170,10 @@ export function buildPayload(f) {
       album: String(f.album).trim(),
       genre: text(f.genre),
       spotify_url: text(f.spotify_url),
-      is_special: !!f.is_special,
       media_grade: text(f.media_grade),
       sleeve_grade: text(f.sleeve_grade),
       musicbrainz_release_id: text(f.musicbrainz_release_id),
+      discogs_id: int(f.discogs_id),
     };
   }
 
@@ -206,7 +222,12 @@ export function findDuplicate(f, rows) {
   return (
     rows.find((r) => {
       if (r.id === f.id || mediaTypeOf(r) !== type) return false;
-      if (type === "music") return f.musicbrainz_release_id && r.musicbrainz_release_id === f.musicbrainz_release_id && sameFormat(r);
+      if (type === "music") {
+        const sameRelease =
+          (f.discogs_id && String(r.discogs_id) === String(f.discogs_id)) ||
+          (f.musicbrainz_release_id && r.musicbrainz_release_id === f.musicbrainz_release_id);
+        return sameRelease && sameFormat(r);
+      }
       if (type === "video") return f.tmdb_id && String(r.tmdb_id) === String(f.tmdb_id) && sameFormat(r);
       return f.igdb_id && String(r.igdb_id) === String(f.igdb_id) && sameFormat(r);
     }) || null

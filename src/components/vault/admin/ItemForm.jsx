@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import SmartSearch from "./SmartSearch";
 import CoverArt from "@/components/vault/CoverArt";
+import { CopyTags } from "@/components/vault/MediaCard";
 import { saveItem, deleteItems } from "@/app/admin-actions";
 import { emptyForm, mapIgdbPlatforms } from "@/lib/adminRecords";
+import { CONDITION_PRESETS, RELEASE_TYPES, VARIANTS, isUnclassifiedSpecial, suggestFromText, variantLabel } from "@/lib/copy";
 import {
   FORMATS,
   GRADES,
@@ -45,6 +47,8 @@ export default function ItemForm({
   nextNumbers = {},
   itemNumber = "",
   locations = [],
+  enabledTypes = ["music", "video", "game"],
+  musicSources = ["musicbrainz"],
 }) {
   const router = useRouter();
   const editing = mode === "edit";
@@ -94,6 +98,29 @@ export default function ItemForm({
     setDuplicate(null);
     setManual(false);
     setErrors({});
+    if (type === "music" && r.source === "discogs") {
+      setPicked({ key: `d-${r.discogs_id}` });
+      setLabel([r.label, r.catno].filter(Boolean).join(" · "));
+      setForm((f) => ({
+        ...f,
+        artist: r.artist || "",
+        album: r.album || "",
+        year: r.year ? String(r.year) : "",
+        genre: f.genre || r.genre || "",
+        discogs_id: r.discogs_id ? String(r.discogs_id) : "",
+        musicbrainz_release_id: "",
+        format: f.format || r.format_group || "",
+        cover_url: r.cover_url || "",
+        // Pressing: label, catalogue number and country, unless you've typed one.
+        edition: f.edition || [r.label, r.catno, r.country].filter(Boolean).join(" · "),
+        // Discogs format notes ("Limited Edition, Numbered, Red…") pre-tick the copy details.
+        variants: [...new Set([...(f.variants || []), ...(r.variants || [])])],
+        release_type: r.release_type || f.release_type,
+      }));
+      setCoverStatus(r.cover_url ? "found" : "missing");
+      return;
+    }
+
     if (type === "music") {
       setPicked({ key: r.musicbrainz_release_id });
       setLabel(r.label || "");
@@ -190,7 +217,15 @@ export default function ItemForm({
     if (res.ok) {
       if (next === "another") {
         setNotice({ text: `Saved “${displayTitle(form)}”. Add the next one.`, href: `/item/${res.id}` });
-        setForm(emptyForm(type));
+        // Keep what's usually the same across a batch: shelf, format/platform, date, shop.
+        setForm({
+          ...emptyForm(type),
+          location: form.location,
+          format: form.format,
+          platform: form.platform,
+          acquired_on: form.acquired_on,
+          purchased_from: form.purchased_from,
+        });
         setPicked(null);
         setManual(false);
         setSuggested([]);
@@ -249,7 +284,7 @@ export default function ItemForm({
         <section className="flex flex-wrap items-baseline gap-x-9 gap-y-3 border-t-2 border-ink pt-4 pb-6">
           <span className={`${label} w-[150px]`}>01 — What is it?</span>
           <div role="tablist" aria-label="Media type" className="flex flex-wrap gap-5 md:gap-7">
-            {TYPES.map((t) => (
+            {TYPES.filter((t) => enabledTypes.includes(t.id) || t.id === type).map((t) => (
               <button
                 key={t.id}
                 type="button"
@@ -277,6 +312,7 @@ export default function ItemForm({
           key={`${type}-${searchKey}`}
           type={type}
           pickedKey={picked?.key}
+          sources={type === "music" ? musicSources : null}
           onPick={onPick}
           onManual={() => {
             setManual(true);
@@ -313,6 +349,7 @@ export default function ItemForm({
 
           {/* 04 — Your copy */}
           <YourCopy type={type} form={form} set={set} errors={errors} suggested={suggested} locations={locations} />
+          <CopyDetails type={type} form={form} set={set} />
         </div>
 
         {/* Preview */}
@@ -329,6 +366,7 @@ export default function ItemForm({
             <div className="-mt-1 flex flex-col gap-0.5">
               <span className="font-bold">{displayTitle(previewItem)}</span>
               <span className="text-sm text-[#4a463f]">{cardSubtitle(previewItem)}</span>
+              <CopyTags item={previewItem} />
             </div>
           </div>
           {!editing && !form.is_wishlist && previewNo ? (
@@ -588,6 +626,7 @@ function YourCopy({ type, form, set, errors, suggested, locations }) {
             <LocationField form={form} set={set} errors={errors} locations={locations} />
             <Field name="acquired_on" label="Acquired on" type="date" form={form} set={set} errors={errors} />
             <Field name="price_paid" label="Price paid" form={form} set={set} errors={errors} inputMode="decimal" placeholder="$" />
+            <Field name="purchased_from" label="Purchased from" form={form} set={set} errors={errors} placeholder="Shop, website, seller" />
             <Field name="spotify_url" label="Spotify link" type="url" form={form} set={set} errors={errors} placeholder="https://open.spotify.com/…" />
           </>
         ) : type === "video" ? (
@@ -597,10 +636,11 @@ function YourCopy({ type, form, set, errors, suggested, locations }) {
             <Field name="hdr" label="HDR" form={form} set={set} errors={errors} placeholder="Dolby Vision, HDR10" />
             <Field name="audio" label="Audio" form={form} set={set} errors={errors} placeholder="Dolby Atmos" />
             <Field name="region" label="Region" form={form} set={set} errors={errors} placeholder="Free / A / B" />
-            <Field name="condition" label="Condition" form={form} set={set} errors={errors} placeholder="Sealed, Like new…" />
+            <ConditionField form={form} set={set} errors={errors} placeholder="Sealed, Like new…" />
             <LocationField form={form} set={set} errors={errors} locations={locations} />
             <Field name="acquired_on" label="Acquired on" type="date" form={form} set={set} errors={errors} />
             <Field name="price_paid" label="Price paid" form={form} set={set} errors={errors} inputMode="decimal" placeholder="$" />
+            <Field name="purchased_from" label="Purchased from" form={form} set={set} errors={errors} placeholder="Shop, website, seller" />
           </>
         ) : (
           <>
@@ -612,10 +652,11 @@ function YourCopy({ type, form, set, errors, suggested, locations }) {
               set={set}
               options={PLAY_STATUSES.map((s) => ({ value: s.id, label: s.label }))}
             />
-            <Field name="condition" label="Condition" form={form} set={set} errors={errors} placeholder="Sealed, Good…" />
+            <ConditionField form={form} set={set} errors={errors} placeholder="Sealed, Good…" />
             <LocationField form={form} set={set} errors={errors} locations={locations} />
             <Field name="acquired_on" label="Acquired on" type="date" form={form} set={set} errors={errors} />
             <Field name="price_paid" label="Price paid" form={form} set={set} errors={errors} inputMode="decimal" placeholder="$" />
+            <Field name="purchased_from" label="Purchased from" form={form} set={set} errors={errors} placeholder="Shop, website, seller" />
           </>
         )}
         <Field name="lent_to" label="Lent to" form={form} set={set} errors={errors} placeholder="Name, if it's out" />
@@ -635,7 +676,177 @@ function YourCopy({ type, form, set, errors, suggested, locations }) {
       <div className="flex flex-wrap gap-x-7">
         <Check name="is_favorite" label="Favourite" form={form} set={set} accent="#c0271b" />
         <Check name="is_wishlist" label="Wishlist (don't own yet)" form={form} set={set} />
-        {type === "music" ? <Check name="is_special" label="Special (signed, limited…)" form={form} set={set} /> : null}
+      </div>
+    </div>
+  );
+}
+
+// ── What makes this copy special ─────────────────────────────────────────────────────
+
+function CopyDetails({ type, form, set }) {
+  const [custom, setCustom] = useState("");
+  const chips = VARIANTS[type] || [];
+  const selected = form.variants || [];
+  const extra = selected.filter((v) => !chips.includes(v)); // custom chips
+  const toggle = (id) => set({ variants: selected.includes(id) ? selected.filter((v) => v !== id) : [...selected, id] });
+  const addCustom = () => {
+    const v = custom.trim();
+    if (v && !selected.includes(v)) set({ variants: [...selected, v] });
+    setCustom("");
+  };
+  const showNumber = selected.includes("limited") || selected.includes("numbered") || !!form.edition_number;
+
+  // Suggestions from the notes (e.g. "Bootleg pressing", "Signed", "Ruby vinyl").
+  const hint = suggestFromText(form.notes, type);
+  const newVariants = hint.variants.filter((v) => !selected.includes(v));
+  const newRelease = hint.release_type && hint.release_type !== form.release_type ? hint.release_type : null;
+  const newNumber = hint.edition_number && !form.edition_number ? hint.edition_number : null;
+  const hasHint = newVariants.length || newRelease || newNumber;
+
+  return (
+    <div className="flex flex-col gap-3.5">
+      <span className={`${label} border-b border-ink pb-2`}>05 — What makes this copy special</span>
+
+      {isUnclassifiedSpecial(form) ? (
+        <p className="flex flex-wrap items-center gap-x-3 border border-rule px-3 py-2 text-sm">
+          <span>Marked “Special” in the classic admin. Choose what makes it special below.</span>
+          <button type="button" onClick={() => set({ is_special: false })} className="min-h-11 underline underline-offset-4 hover:text-signal">
+            It&apos;s not special
+          </button>
+        </p>
+      ) : null}
+
+      {hasHint ? (
+        <p role="status" className="flex flex-wrap items-center gap-x-3 border border-ink px-3 py-2 text-sm">
+          <span>
+            Your notes mention:{" "}
+            <strong>
+              {[
+                ...(newRelease ? [RELEASE_TYPES.find((t) => t.id === newRelease)?.label] : []),
+                ...newVariants.map(variantLabel),
+                ...(newNumber ? [`No. ${newNumber}`] : []),
+              ].join(", ")}
+            </strong>
+          </span>
+          <button
+            type="button"
+            onClick={() =>
+              set({
+                variants: [...selected, ...newVariants],
+                ...(newRelease ? { release_type: newRelease } : null),
+                ...(newNumber ? { edition_number: newNumber } : null),
+              })
+            }
+            className="min-h-11 font-semibold underline underline-offset-4 hover:text-signal"
+          >
+            Apply
+          </button>
+        </p>
+      ) : null}
+
+      <div className="flex flex-col gap-2">
+        <span id="release-label" className={label}>
+          Release
+        </span>
+        <div role="radiogroup" aria-labelledby="release-label" className="flex flex-wrap self-start pt-px pl-px">
+          {RELEASE_TYPES.map((t) => {
+            const on = (form.release_type || "official") === t.id;
+            const warn = t.id === "unofficial" || t.id === "reproduction";
+            return (
+              <button
+                key={t.id}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => set({ release_type: t.id })}
+                className={`-mt-px -ml-px h-11 border border-ink px-3.5 text-sm font-semibold md:h-10 ${
+                  on ? (warn ? "bg-signal text-paper" : "bg-ink text-paper") : "hover:bg-ink/5"
+                }`}
+              >
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <span id="variants-label" className={label}>
+          Copy details · tap all that apply
+        </span>
+        <div role="group" aria-labelledby="variants-label" className="flex flex-wrap gap-2">
+          {[...chips, ...extra].map((id) => {
+            const on = selected.includes(id);
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => toggle(id)}
+                className={`min-h-11 border px-3 text-sm font-medium md:min-h-9 ${
+                  on ? "border-ink bg-ink text-paper" : "border-rule hover:border-ink"
+                }`}
+              >
+                {on ? "✓ " : ""}
+                {variantLabel(id)}
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex items-end gap-2">
+          <label className="flex flex-1 flex-col gap-1" htmlFor="f-custom-variant">
+            <span className="sr-only">Add your own detail</span>
+            <input
+              id="f-custom-variant"
+              value={custom}
+              onChange={(e) => setCustom(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addCustom();
+                }
+              }}
+              placeholder="+ Add your own (e.g. Obi strip, Japanese press)"
+              className={underlineInput}
+            />
+          </label>
+          <button type="button" onClick={addCustom} className="mb-0.5 h-10 shrink-0 border border-ink px-3 text-sm font-semibold hover:bg-ink/5">
+            Add
+          </button>
+        </div>
+      </div>
+
+      {showNumber ? (
+        <Field
+          name="edition_number"
+          label="Number (e.g. 142 / 500)"
+          form={form}
+          set={set}
+          errors={{}}
+          placeholder="142 / 500"
+          className="sm:max-w-[50%]"
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function ConditionField({ form, set, errors, placeholder }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Field name="condition" label="Condition" form={form} set={set} errors={errors} placeholder={placeholder} />
+      <div className="flex flex-wrap gap-1.5" aria-label="Condition presets" role="group">
+        {CONDITION_PRESETS.map((c) => (
+          <button
+            key={c}
+            type="button"
+            aria-pressed={form.condition === c}
+            onClick={() => set({ condition: c })}
+            className={`min-h-9 border px-2 font-catalog text-[11px] ${form.condition === c ? "border-ink bg-ink text-paper" : "border-rule hover:border-ink"}`}
+          >
+            {c}
+          </button>
+        ))}
       </div>
     </div>
   );

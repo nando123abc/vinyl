@@ -2,8 +2,12 @@ import Link from "next/link";
 import Image from "next/image";
 import MonthChart from "@/components/vault/dashboard/MonthChart";
 import { requireUser } from "@/lib/auth";
+import { requireSetup } from "@/lib/profile";
 import { listRecords } from "@/lib/records";
-import { dashboardStats } from "@/lib/stats";
+import { dashboardStats, scope } from "@/lib/stats";
+import { money, spendingStats } from "@/lib/spending";
+import { specialBreakdown } from "@/lib/copy";
+import { TODO_FILTERS } from "@/lib/catalog";
 import { CATEGORIES, mediaTypeOf } from "@/lib/media";
 import { normalizeCoverUrl } from "@/lib/covers";
 
@@ -31,6 +35,14 @@ const COLUMNS = [
   "is_favorite",
   "created_at",
   "acquired_on",
+  // spending + special copies
+  "price_paid",
+  "cost_cents",
+  "purchased_from",
+  "is_special",
+  "release_type",
+  "variants",
+  "edition_number",
 ];
 
 const CATS = [{ id: "all", label: "All" }, ...CATEGORIES.map((c) => ({ id: c.id, label: c.label }))];
@@ -56,17 +68,33 @@ const shortDate = (d) => d.toLocaleDateString("en-US", { month: "short", day: "n
 
 export default async function DashboardPage({ searchParams }) {
   await requireUser("/dashboard");
+  const { enabled_types: enabled } = await requireSetup("/dashboard");
   const sp = await searchParams;
-  const category = ["music", "video", "game"].includes(sp?.c) ? sp.c : "all";
+  const category = enabled.includes(sp?.c) ? sp.c : "all";
   const period = ["year", "12m"].includes(sp?.period) ? sp.period : "all";
   const now = new Date();
   const year = now.getFullYear();
 
-  const { data: rows, error } = await listRecords(COLUMNS);
+  const { data: allRows, error } = await listRecords(COLUMNS);
+  // Only the collections this account has switched on.
+  const rows = allRows.filter((r) => enabled.includes(mediaTypeOf(r)));
+  const cats = CATS.filter((c) => c.id === "all" || enabled.includes(c.id));
   const stats = dashboardStats(rows, { category, period, now });
+  const spend = spendingStats(rows, { category, period, now });
+  const scopedRows = scope(rows, { category, period, now });
+  const special = specialBreakdown(scopedRows);
+  // Two extra to-dos on top of stats.js: unclassified "Special" flags and missing prices.
+  const needsAttention = [
+    ...stats.needsAttention,
+    ...["special-unclassified", "no-price"].map((id) => ({
+      id,
+      label: TODO_FILTERS[id].label,
+      n: scopedRows.filter(TODO_FILTERS[id].test).length,
+    })),
+  ];
   const { kpis } = stats;
 
-  const breakdown = ["music", "video", "game"]
+  const breakdown = enabled
     .map((t) => `${CAT_LABEL[t]} ${kpis.byCategory[t]}`)
     .join(" · ");
   const wishlistTypes = [...new Set(rows.filter((r) => r.is_wishlist).map(mediaTypeOf))];
@@ -94,14 +122,14 @@ export default async function DashboardPage({ searchParams }) {
   ];
 
   // Needs attention → Manage, pre-filtered to those items.
-  const firstAttention = stats.needsAttention.findIndex((t) => t.n > 0);
+  const firstAttention = needsAttention.findIndex((t) => t.n > 0);
   const attentionHref = (id) => `/admin/manage?${new URLSearchParams({ view: "attention", todo: id })}`;
 
   const maxFormat = Math.max(1, ...stats.byFormat.map((f) => f.n));
   const topFormats = stats.byFormat.slice(0, 8);
   const maxDecade = Math.max(1, ...stats.byDecade.map((d) => d.n));
   const commonDecade = stats.byDecade.length ? [...stats.byDecade].sort((a, b) => b.n - a.n)[0] : null;
-  const showGames = category === "all" || category === "game";
+  const showGames = enabled.includes("game") && (category === "all" || category === "game");
   const recentHref = `/?${new URLSearchParams({ ...(category !== "all" && category !== "music" ? { c: category } : {}), sort: "recent" })}`;
   const coverById = new Map(rows.map((r) => [r.id, r.cover_url]));
 
@@ -118,7 +146,7 @@ export default async function DashboardPage({ searchParams }) {
         <h1 className="text-[clamp(52px,9vw,80px)] leading-[0.9] font-extrabold tracking-[-0.055em]">Dashboard</h1>
         <div className="flex flex-col items-start gap-2.5 sm:items-end">
           <nav aria-label="Category" className="flex gap-[18px]">
-            {CATS.map((c) => {
+            {(cats.length > 2 ? cats : cats.filter((c) => c.id !== "all")).map((c) => {
               const on = c.id === category;
               return (
                 <Link
@@ -169,7 +197,144 @@ export default async function DashboardPage({ searchParams }) {
         ))}
       </section>
 
-      <section className="grid grid-cols-1 gap-10 pt-9 lg:grid-cols-3">
+      {/* Spending */}
+      <section aria-labelledby="spending-heading" className="mt-10 border-t-2 border-ink pt-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h2 id="spending-heading" className="text-[28px] font-extrabold tracking-[-0.03em]">
+            Spending
+          </h2>
+          <span className="font-catalog text-xs text-muted">
+            Prices recorded for {spend.pricedCount} of {spend.pricedCount + spend.unpricedCount} items
+            {spend.unpricedCount ? (
+              <>
+                {" · "}
+                <Link href="/admin/manage?view=attention&todo=no-price" className="underline underline-offset-4">
+                  add missing
+                </Link>
+              </>
+            ) : null}
+          </span>
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 border-t border-b border-rule md:grid-cols-4">
+          {[
+            { label: period === "all" ? "Total spent" : "Spent in period", value: money(spend.total, { cents: false }) },
+            { label: `Spent in ${year}`, value: money(spend.spentThisYear, { cents: false }) },
+            { label: "Average per item", value: spend.average == null ? "—" : money(spend.average) },
+            { label: "On special copies", value: money(spend.special, { cents: false }) },
+          ].map((k, i) => (
+            <div key={k.label} className={`flex flex-col gap-1.5 py-4 pr-5 ${KPI_CELL[i]}`}>
+              <span className="font-catalog text-xs text-muted">{k.label}</span>
+              <span className="text-[clamp(28px,4vw,40px)] leading-none font-extrabold tracking-[-0.04em]">{k.value}</span>
+            </div>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-1 gap-10 pt-9 lg:grid-cols-3">
+          <div className="lg:col-span-2">
+            <MonthChart months={spend.perMonth.map((m) => ({ ...m, n: m.amount }))} title="Spent per month" kind="money" />
+          </div>
+
+          <div className="flex flex-col gap-3.5">
+            <PanelTitle>Where the money went</PanelTitle>
+            {spend.byFormat.length === 0 ? (
+              <Empty />
+            ) : (
+              <MoneyBars rows={category === "all" ? spend.byCategory : spend.byFormat} caption="Spending by type or format" />
+            )}
+            {category === "all" && spend.byFormat.length ? (
+              <span className="border-t border-rule pt-2 font-catalog text-[11px] text-muted">
+                {spend.byFormat
+                  .slice(0, 3)
+                  .map((f) => `${f.label} ${money(f.amount, { cents: false })}`)
+                  .join(" · ")}
+              </span>
+            ) : null}
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <PanelTitle className="mb-1">Most expensive</PanelTitle>
+            {spend.mostExpensive.length === 0 ? (
+              <Empty />
+            ) : (
+              <ol>
+                {spend.mostExpensive.map((r, i) => (
+                  <li key={r.id}>
+                    <Link href={`/item/${r.id}`} className="flex justify-between gap-3 border-b border-rule py-[9px]">
+                      <span className="flex min-w-0 gap-3">
+                        <span className="w-4 shrink-0 font-catalog text-xs text-muted">{i + 1}</span>
+                        <span className="truncate font-semibold">{r.title}</span>
+                      </span>
+                      <span className="font-catalog text-xs">{money(r.amount)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <PanelTitle className="mb-1">Where you buy</PanelTitle>
+            {spend.byStore.length === 0 ? (
+              <p className="py-4 text-sm text-muted">Add “Purchased from” when you add or edit items to see your top shops.</p>
+            ) : (
+              <ol>
+                {spend.byStore.map((st, i) => (
+                  <li key={st.label} className="flex justify-between gap-3 border-b border-rule py-[9px]">
+                    <span className="flex min-w-0 gap-3">
+                      <span className="w-4 shrink-0 font-catalog text-xs text-muted">{i + 1}</span>
+                      <span className="truncate font-semibold">{st.label}</span>
+                    </span>
+                    <span className="font-catalog text-xs">{money(st.amount, { cents: false })}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+
+          {/* Special copies */}
+          <div className="flex flex-col gap-1">
+            <div className="mb-1 flex items-baseline justify-between border-b border-ink pb-2">
+              <h2 className="text-xl font-bold tracking-[-0.02em]">Special copies</h2>
+              <Link href="/admin/manage?view=special" className="inline-flex min-h-11 items-center text-[13px] underline underline-offset-4 md:min-h-0">
+                All {special.total}
+              </Link>
+            </div>
+            {special.total === 0 ? (
+              <p className="py-4 text-sm text-muted">Mark signed, limited, steelbook or bootleg copies when you add or edit items.</p>
+            ) : (
+              <ul>
+                {special.top.slice(0, 5).map((v) => (
+                  <li key={v.id} className="flex justify-between gap-3 border-b border-rule py-[9px]">
+                    <span className="font-semibold">{v.label}</span>
+                    <span className="font-catalog text-xs">{v.n}</span>
+                  </li>
+                ))}
+                {special.unofficial ? (
+                  <li className="flex justify-between gap-3 border-b border-rule py-[9px]">
+                    <span className="font-semibold text-signal">Unofficial / bootleg</span>
+                    <span className="font-catalog text-xs text-signal">{special.unofficial}</span>
+                  </li>
+                ) : null}
+                {special.unclassified ? (
+                  <li>
+                    <Link
+                      href="/admin/manage?view=attention&todo=special-unclassified"
+                      className="flex justify-between gap-3 border-b border-rule py-[9px] text-muted"
+                    >
+                      <span>Not classified yet</span>
+                      <span className="font-catalog text-xs">{special.unclassified} →</span>
+                    </Link>
+                  </li>
+                ) : null}
+              </ul>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <h2 className="mt-14 border-t-2 border-ink pt-4 text-[28px] font-extrabold tracking-[-0.03em]">Collection</h2>
+      <section className="grid grid-cols-1 gap-10 pt-6 lg:grid-cols-3">
         {/* Added per month (2/3) */}
         <div className="lg:col-span-2">
           <MonthChart months={stats.perMonth} />
@@ -259,7 +424,7 @@ export default async function DashboardPage({ searchParams }) {
         <div className="flex flex-col gap-1">
           <PanelTitle className="mb-1">Needs attention</PanelTitle>
           <ul>
-            {stats.needsAttention.map((t, i) => (
+            {needsAttention.map((t, i) => (
               <li key={t.id}>
                 {t.n > 0 ? (
                   <Link href={attentionHref(t.id)} className="flex min-h-11 items-center justify-between gap-3 border-b border-rule py-2.5">
@@ -341,6 +506,26 @@ export default async function DashboardPage({ searchParams }) {
         </span>
       </p>
     </main>
+  );
+}
+
+function MoneyBars({ rows, caption }) {
+  const max = Math.max(1, ...rows.map((r) => r.amount));
+  return (
+    <>
+      <ul aria-hidden="true" className="flex flex-col gap-3.5">
+        {rows.map((f) => (
+          <li key={f.label} className="grid grid-cols-[76px_1fr_64px] items-center gap-2.5">
+            <span className="truncate text-sm font-medium">{f.label}</span>
+            <span className="h-2.5">
+              <span className="block h-2.5 rounded-r-[3px] bg-ink" style={{ width: `${Math.max(2, Math.round((f.amount / max) * 100))}%` }} />
+            </span>
+            <span className="text-right font-catalog text-xs">{money(f.amount, { cents: false })}</span>
+          </li>
+        ))}
+      </ul>
+      <SrTable caption={caption} head={["Group", "Spent"]} rows={rows.map((f) => [f.label, money(f.amount)])} />
+    </>
   );
 }
 
