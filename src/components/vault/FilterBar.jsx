@@ -1,7 +1,7 @@
 "use client";
 import { useMemo } from "react";
 import { PLAY_STATUSES, VIDEO_TYPES } from "@/lib/media";
-import { formatOptions, genreOptions, matchesFormat, platformOptions } from "@/lib/catalog";
+import { TODO_FILTERS, formatOptions, genreOptions, matchesFormat, platformOptions } from "@/lib/catalog";
 
 const SEARCH_PLACEHOLDER = {
   music: "Search artist, album, catalogue no.",
@@ -49,8 +49,24 @@ export default function FilterBar({ category, controls, items, onChange }) {
 
   const sortLabels = category === "music" ? SORT_LABELS.music : SORT_LABELS.other;
 
+  const todo = TODO_FILTERS[controls.todo];
+
   return (
     <div className="border-t border-b border-t-ink border-b-rule">
+      {todo ? (
+        <div className="flex flex-wrap items-center gap-3 border-b border-rule py-2 font-catalog text-xs">
+          <span className="text-muted">Needs attention:</span>
+          <span className="text-signal">{todo.label}</span>
+          <button
+            type="button"
+            onClick={() => onChange({ todo: "" })}
+            className="min-h-11 underline underline-offset-4 hover:text-signal md:min-h-0"
+            aria-label={`Remove filter: ${todo.label}`}
+          >
+            Remove ×
+          </button>
+        </div>
+      ) : null}
       <div className="flex flex-col gap-x-5 gap-y-1 py-1.5 lg:flex-row lg:flex-wrap lg:items-center">
         {/* Filters: scroll sideways on small screens */}
         <div className="-mx-4 flex min-w-0 items-center gap-5 overflow-x-auto px-4 lg:mx-0 lg:overflow-visible lg:px-0">

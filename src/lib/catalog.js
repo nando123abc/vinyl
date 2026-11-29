@@ -15,6 +15,17 @@ export const SORTS = ["artist-asc", "artist-desc", "year-asc", "year-desc", "rec
 export const DEFAULT_SORT = "artist-asc";
 export const CATEGORY_IDS = CATEGORIES.map((c) => c.id);
 
+/**
+ * "Needs attention" filters (?todo=), shared by the dashboard and the catalogue.
+ * Same rules as needsAttention in src/lib/stats.js.
+ */
+export const TODO_FILTERS = {
+  "no-cover": { label: "Missing cover art", test: (r) => !r.cover_url },
+  "no-grade": { label: "Records without grades", test: (r) => mediaTypeOf(r) === "music" && !r.media_grade },
+  "no-location": { label: "No shelf location", test: (r) => !r.location },
+  lent: { label: "Lent out", test: (r) => !!r.lent_to },
+};
+
 /** Old links used `sort=artist` / `sort=year`; anything unknown falls back to A–Z. */
 export function normalizeSort(raw) {
   if (raw === "artist") return "artist-asc";
@@ -47,6 +58,7 @@ export function readControls(sp) {
     platform: str(get("platform")),
     status: PLAY_STATUSES.some((s) => s.id === status) ? status : "",
     view: get("view") === "index" ? "index" : "grid",
+    todo: TODO_FILTERS[str(get("todo"))] ? str(get("todo")) : "",
   };
 }
 
@@ -64,6 +76,7 @@ export function controlsToSearch(c) {
   if (c.platform) p.set("platform", c.platform);
   if (c.status) p.set("status", c.status);
   if (c.view === "index") p.set("view", "index");
+  if (c.todo) p.set("todo", c.todo);
   return p.toString();
 }
 
@@ -114,6 +127,7 @@ export function filterItems(items, c, catNumbers) {
     if (c.type && r.sub_type !== c.type) return false;
     if (c.platform && (r.platform || "") !== c.platform) return false;
     if (c.status && playStatusOf(r) !== c.status) return false;
+    if (c.todo && TODO_FILTERS[c.todo] && !TODO_FILTERS[c.todo].test(r)) return false;
     return true;
   });
 }

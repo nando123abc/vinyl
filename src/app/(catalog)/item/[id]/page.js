@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import CoverArt, { gameCaseOf } from "@/components/vault/CoverArt";
+import CoverArt from "@/components/vault/CoverArt";
+import { gameCaseOf } from "@/lib/covers";
 import { StatusChip } from "@/components/vault/MediaCard";
 import { CATEGORIES, PLAY_STATUSES, catalogNumbers, displayCreator, displayTitle, formatGroup, mediaTypeOf } from "@/lib/media";
 import { playStatusOf } from "@/lib/catalog";

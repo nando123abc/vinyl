@@ -38,6 +38,7 @@ export default function Catalog({ initialRecords = [], initialControls = {} }) {
     platform: "",
     status: "",
     view: "grid",
+    todo: "",
     ...initialControls,
   }));
 
@@ -88,10 +89,11 @@ export default function Catalog({ initialRecords = [], initialControls = {} }) {
     !!controls.genre ||
     !!controls.type ||
     !!controls.platform ||
-    !!controls.status;
+    !!controls.status ||
+    !!controls.todo;
 
   const clearFilters = () =>
-    update({ q: "", favs: false, special: false, format: "", genre: "", type: "", platform: "", status: "" });
+    update({ q: "", favs: false, special: false, format: "", genre: "", type: "", platform: "", status: "", todo: "" });
 
   const panelId = `catalog-panel-${category}`;
 

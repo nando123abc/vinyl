@@ -40,14 +40,15 @@ export const LIST_COLUMNS = [
   "location",
   "tmdb_id",
   "igdb_id",
+  // for the ?todo= "needs attention" filters
+  "media_grade",
+  "lent_to",
 ];
 
 export const DETAIL_COLUMNS = [
   ...LIST_COLUMNS,
   "edition",
   "condition",
-  "lent_to",
-  "media_grade",
   "sleeve_grade",
   "hdr",
   "audio",

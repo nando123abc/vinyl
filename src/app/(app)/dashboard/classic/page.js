@@ -1,4 +1,6 @@
-// src/app/(app)/dashboard/page.js
+// src/app/(app)/dashboard/classic/page.js
+// The original vinyl dashboard (charts, spend, Spotify listening), kept while the new
+// /dashboard is rolled out.
 import Dashboard from "@/components/dashboard";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
@@ -9,7 +11,7 @@ export const dynamic = "force-dynamic";
 const isOwnedMusic = (r) => (r.media_type || "music") === "music" && !r.is_wishlist;
 
 export default async function DashboardPage() {
-  await requireUser("/dashboard");
+  await requireUser("/dashboard/classic");
   // Session client, filtered to the signed-in user's own rows (see src/lib/records.js).
   const { data, error } = await listRecords([
     "id",
@@ -43,9 +45,9 @@ export default async function DashboardPage() {
       ) : null}
 
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Dashboard</h1>
-        <Link href="/" className="text-sm underline">
-          ← Back to catalog
+        <h1 className="text-2xl font-semibold">Classic dashboard</h1>
+        <Link href="/dashboard" className="text-sm underline">
+          ← Back to dashboard
         </Link>
       </div>
       <Dashboard initialRecords={records} />

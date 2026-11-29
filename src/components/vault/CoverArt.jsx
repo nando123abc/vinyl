@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import Image from "next/image";
-import { PLATFORM_CASE, displayTitle, mediaTypeOf } from "@/lib/media";
+import { displayTitle, mediaTypeOf } from "@/lib/media";
+import { gameCaseOf, normalizeCoverUrl } from "@/lib/covers";
 
 // Muted sleeve colours for items without artwork, picked deterministically per item.
 const PLACEHOLDER_TONES = ["#3a3a32", "#2a3a4a", "#4a3a2e", "#3a2a3a", "#2f4a3a", "#4a2a2a", "#2a2a2a"];
@@ -10,21 +11,6 @@ const toneFor = (id) => {
   for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return PLACEHOLDER_TONES[h % PLACEHOLDER_TONES.length];
 };
-
-export const DEFAULT_CASE = { ratio: 0.79, width: "100%", band: "#5c574e" };
-export const gameCaseOf = (r) => PLATFORM_CASE[r?.platform] || DEFAULT_CASE;
-
-/** Old http Cover Art Archive URLs are upgraded to https (same as the previous catalogue). */
-export function normalizeCoverUrl(rawUrl) {
-  if (!rawUrl || typeof rawUrl !== "string") return null;
-  try {
-    const url = new URL(rawUrl);
-    if (url.hostname === "coverartarchive.org" && url.protocol === "http:") url.protocol = "https:";
-    return url.toString();
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Cover image with the right aspect ratio per media type, a titled placeholder when there's
