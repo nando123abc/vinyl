@@ -1,0 +1,207 @@
+// Pure catalogue logic: URL controls, filtering, sorting and stats.
+// Safe to import on server or client.
+import {
+  CATEGORIES,
+  FORMATS,
+  PLATFORMS,
+  PLAY_STATUSES,
+  alphaKey,
+  displayTitle,
+  formatGroup,
+  mediaTypeOf,
+} from "@/lib/media";
+
+export const SORTS = ["artist-asc", "artist-desc", "year-asc", "year-desc", "recent"];
+export const DEFAULT_SORT = "artist-asc";
+export const CATEGORY_IDS = CATEGORIES.map((c) => c.id);
+
+/** Old links used `sort=artist` / `sort=year`; anything unknown falls back to A–Z. */
+export function normalizeSort(raw) {
+  if (raw === "artist") return "artist-asc";
+  if (raw === "year") return "year-asc";
+  return SORTS.includes(raw) ? raw : DEFAULT_SORT;
+}
+
+export function normalizeCategory(raw) {
+  const v = String(raw || "").toLowerCase();
+  if (v === "games") return "game";
+  return CATEGORY_IDS.includes(v) ? v : "music";
+}
+
+const str = (v) => (typeof v === "string" ? v : "");
+
+/** Parse URL search params (server `searchParams` object or URLSearchParams) into controls. */
+export function readControls(sp) {
+  const get = (k) => (typeof sp?.get === "function" ? sp.get(k) : sp?.[k]);
+  const type = str(get("type"));
+  const status = str(get("status"));
+  return {
+    c: normalizeCategory(get("c")),
+    q: str(get("q")),
+    favs: get("favs") === "1",
+    special: get("special") === "1",
+    format: str(get("format")),
+    genre: str(get("genre")),
+    sort: normalizeSort(str(get("sort"))),
+    type: type === "movie" || type === "tv" ? type : "",
+    platform: str(get("platform")),
+    status: PLAY_STATUSES.some((s) => s.id === status) ? status : "",
+    view: get("view") === "index" ? "index" : "grid",
+  };
+}
+
+/** Inverse of readControls: only non-default values, so URLs stay short. */
+export function controlsToSearch(c) {
+  const p = new URLSearchParams();
+  if (c.c && c.c !== "music") p.set("c", c.c);
+  if (c.q) p.set("q", c.q);
+  if (c.sort && c.sort !== DEFAULT_SORT) p.set("sort", c.sort);
+  if (c.format) p.set("format", c.format);
+  if (c.genre) p.set("genre", c.genre);
+  if (c.favs) p.set("favs", "1");
+  if (c.special) p.set("special", "1");
+  if (c.type) p.set("type", c.type);
+  if (c.platform) p.set("platform", c.platform);
+  if (c.status) p.set("status", c.status);
+  if (c.view === "index") p.set("view", "index");
+  return p.toString();
+}
+
+const lower = (v) => String(v ?? "").trim().toLowerCase();
+
+/**
+ * A `format=` value matches either a format group ("Vinyl", "CD") or the exact stored
+ * value ("LP", "7-inch single") so old links like `?format=LP` keep working.
+ */
+export function matchesFormat(r, format) {
+  const f = lower(format);
+  if (!f) return true;
+  return lower(formatGroup(r)) === f || lower(r.format) === f;
+}
+
+export const playStatusOf = (r) => r?.play_status || "unplayed";
+
+export function itemsInCategory(items, category) {
+  return items.filter((r) => mediaTypeOf(r) === category);
+}
+
+/** Apply every control except category (pass items already narrowed to one category). */
+export function filterItems(items, c, catNumbers) {
+  const q = lower(c.q);
+  return items.filter((r) => {
+    if (q) {
+      const hay = [
+        r.artist,
+        r.album,
+        r.title,
+        r.creator,
+        r.year,
+        r.notes,
+        r.format,
+        r.platform,
+        r.genre,
+        catNumbers?.get(r.id),
+        catNumbers?.get(r.id)?.replace("–", "-"),
+      ]
+        .map(lower)
+        .join(" ");
+      if (!hay.includes(q)) return false;
+    }
+    if (c.favs && !r.is_favorite) return false;
+    if (c.special && !r.is_special) return false;
+    if (c.format && !matchesFormat(r, c.format)) return false;
+    if (c.genre && (r.genre || "") !== c.genre) return false;
+    if (c.type && r.sub_type !== c.type) return false;
+    if (c.platform && (r.platform || "") !== c.platform) return false;
+    if (c.status && playStatusOf(r) !== c.status) return false;
+    return true;
+  });
+}
+
+const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
+
+function cmpAlpha(a, b) {
+  const byName = collator.compare(alphaKey(a), alphaKey(b));
+  if (byName !== 0) return byName;
+  // Music: then by album. Video/games: alphaKey is already the title, so this is a no-op tie-break.
+  return collator.compare(displayTitle(a), displayTitle(b));
+}
+
+const ts = (r) =>
+  Math.max(r.created_at ? new Date(r.created_at).getTime() : 0, r.updated_at ? new Date(r.updated_at).getTime() : 0);
+
+export function sortItems(items, sort) {
+  const arr = [...items];
+  const yearAsc = (v) => (v != null && v !== "" && Number.isFinite(+v) ? +v : Infinity);
+  const yearDesc = (v) => (v != null && v !== "" && Number.isFinite(+v) ? +v : -Infinity);
+  switch (sort) {
+    case "artist-desc":
+      return arr.sort((a, b) => -cmpAlpha(a, b));
+    case "year-asc":
+      return arr.sort((a, b) => yearAsc(a.year) - yearAsc(b.year));
+    case "year-desc":
+      return arr.sort((a, b) => yearDesc(b.year) - yearDesc(a.year));
+    case "recent":
+      return arr.sort((a, b) => ts(b) - ts(a));
+    default:
+      return arr.sort(cmpAlpha);
+  }
+}
+
+const qty = (r) => Number(r.quantity) || 0;
+const sumQty = (rows) => rows.reduce((s, r) => s + qty(r), 0);
+
+/** The three stat blocks beside the category tabs. `owned` excludes wishlist items. */
+export function categoryStats(category, owned, wishlist) {
+  if (category === "music") {
+    return [
+      // Copies, not rows: matches the old "Total vinyls" figure.
+      { label: "Records", value: sumQty(owned.filter((r) => formatGroup(r) === "Vinyl")) },
+      { label: "Compact discs", value: sumQty(owned.filter((r) => formatGroup(r) === "CD")) },
+      { label: "Favourites", value: owned.filter((r) => r.is_favorite).length },
+    ];
+  }
+  if (category === "video") {
+    return [
+      { label: "Films", value: owned.filter((r) => r.sub_type !== "tv").length },
+      { label: "TV series", value: owned.filter((r) => r.sub_type === "tv").length },
+      { label: "4K UHD", value: owned.filter((r) => r.format === "4K UHD").length },
+    ];
+  }
+  return [
+    { label: "Games", value: owned.length },
+    { label: "Finished", value: owned.filter((r) => playStatusOf(r) === "finished").length },
+    { label: "Wishlist", value: wishlist.length },
+  ];
+}
+
+/** Format filters with counts. Known formats always show; extra stored values appear if present. */
+export function formatOptions(category, owned) {
+  const counts = new Map();
+  for (const r of owned) {
+    const g = category === "music" ? formatGroup(r) : r.format || "";
+    if (g) counts.set(g, (counts.get(g) || 0) + 1);
+  }
+  const known = FORMATS[category] || [];
+  // Music: Vinyl and CD always show; Cassette only once there is one.
+  const always = category === "music" ? ["Vinyl", "CD"] : known;
+  const ordered = [
+    ...known.filter((f) => always.includes(f) || counts.has(f)),
+    ...[...counts.keys()].filter((f) => !known.includes(f)).sort(collator.compare),
+  ];
+  return ordered.map((f) => ({ value: f, count: counts.get(f) || 0 }));
+}
+
+export function platformOptions(owned) {
+  const counts = new Map();
+  for (const r of owned) if (r.platform) counts.set(r.platform, (counts.get(r.platform) || 0) + 1);
+  const ordered = [
+    ...PLATFORMS.filter((p) => counts.has(p)),
+    ...[...counts.keys()].filter((p) => !PLATFORMS.includes(p)).sort(collator.compare),
+  ];
+  return ordered.map((p) => ({ value: p, count: counts.get(p) }));
+}
+
+export function genreOptions(owned) {
+  return [...new Set(owned.map((r) => (r.genre || "").trim()).filter(Boolean))].sort(collator.compare);
+}

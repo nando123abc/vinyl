@@ -7,6 +7,8 @@ import {
 import { supabaseBrowser } from "@/lib/supabase";
 import { RECORDS_TABLE } from "@/lib/db";
 
+const isOwnedMusic = (r) => (r.media_type || "music") === "music" && !r.is_wishlist;
+
 export default function Dashboard({ initialRecords = [] }) {
   const [records, setRecords] = useState(initialRecords);
 
@@ -17,10 +19,11 @@ export default function Dashboard({ initialRecords = [] }) {
     async function refresh() {
       const { data, error } = await supabase
         .from(RECORDS_TABLE)
-        .select("id,artist,album,year,quantity,format,is_special,is_favorite,created_at,updated_at,genre")
+        .select("id,artist,album,year,quantity,format,is_special,is_favorite,created_at,updated_at,genre,media_type,is_wishlist")
         .order("created_at", { ascending: false })
         .limit(5000);
-      if (!error) setRecords(Array.isArray(data) ? data : []);
+      // Vinyl dashboard: only owned music (video/games/wishlist live in the same table).
+      if (!error) setRecords((Array.isArray(data) ? data : []).filter(isOwnedMusic));
     }
 
     const channel = supabase
@@ -151,11 +154,11 @@ export default function Dashboard({ initialRecords = [] }) {
       if (!session) return;
       const { data, error } = await supabase
         .from(RECORDS_TABLE)
-        .select("cost_cents,quantity")
+        .select("cost_cents,quantity,media_type,is_wishlist")
         .not("cost_cents","is", null)
         .limit(5000);
       if (error || !mounted) return;
-      const totalCents = (data || []).reduce((s, r) => {
+      const totalCents = (data || []).filter(isOwnedMusic).reduce((s, r) => {
         const unit = Number(r.cost_cents) || 0;
         const qty = Math.max(1, Number(r.quantity) || 1);
         return s + unit * qty;

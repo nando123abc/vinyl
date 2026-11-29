@@ -3,18 +3,39 @@
 :root {
   --background: #0a0a0a;
   --foreground: #ededed;
+
+  /* ===== Liner Notes palette (new) ===== */
+  --paper: #f4f1ea;
+  --ink: #111111;
+  --rule: #cfc8ba;
+  --muted: #5c574e;
+  --faint: #b5aea1;
+  --signal: #c0271b;
 }
 
 @theme inline {
+  /* --- existing tokens: unchanged so /admin and /dashboard keep their look --- */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 
   --color-main-bg: #0a0a0a;
-  --color-spotify-gray: #121212; 
+  --color-spotify-gray: #121212;
   --color-spotify-secondary-gray: #b3b3b3;
   --color-accent-color: #5a81c3ff;
+
+  /* --- new Liner Notes tokens → bg-paper, text-ink, border-rule, text-muted, text-faint, text-signal --- */
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-rule: var(--rule);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-signal: var(--signal);
+
+  /* --- new fonts → font-liner (Inter Tight), font-catalog (JetBrains Mono) --- */
+  --font-liner: var(--font-inter-tight), system-ui, sans-serif;
+  --font-catalog: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -24,14 +45,18 @@
   }
 }
 
-/* (Remove @tailwind base/components/utilities in v4) */
+/* Public catalogue pages: paper behind the page too (overscroll, safe areas).
+   Scoped with :has() so /admin and /dashboard keep the dark background. */
+:root:has(.theme-liner) {
+  --background: var(--paper);
+  --foreground: var(--ink);
+}
+
 html, body { background: var(--background); }
 body {
   background: var(--background);
-  /* Use your Next font variable if you set it on <body> */
-  /* font-family: var(--font-sans), system-ui, sans-serif; */
   font-family: Arial, Helvetica, sans-serif;
-  min-height: 100dvh; 
+  min-height: 100dvh;
 }
 
 /* ===== Mobile width clamp & no horizontal scroll ===== */
@@ -40,11 +65,10 @@ body {
 html, body, #__next, #root {
   margin: 0;
   width: 100%;
-  max-width: 100dvw;   /* clamp to device viewport width */
-  overflow-x: clip;    /* prevent horizontal scrolling */
+  max-width: 100dvw;
+  overflow-x: clip;
 }
 
-/* Fallback where overflow: clip isn't supported */
 @supports not (overflow: clip) {
   html, body, #__next, #root { overflow-x: hidden; }
 }
@@ -52,9 +76,64 @@ main {
   padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);
 }
-/* Media that might overflow horizontally */
 img, video, canvas, svg, iframe {
   max-width: 100%;
   height: auto;
   display: block;
+}
+
+/* ===== Liner Notes theme scope =====
+   Apply `theme-liner` to the wrapper in the (catalog) route-group layout.
+   Pages outside it are untouched.
+   These live in cascade layers so Tailwind utilities (text-muted, hover:…) still win;
+   unlayered rules would override every utility regardless of specificity. */
+@layer base {
+  .theme-liner {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-inter-tight), system-ui, sans-serif;
+    min-height: 100dvh;
+  }
+  .theme-liner a { color: inherit; text-decoration: none; }
+  .theme-liner a:hover { color: var(--signal); }
+  .theme-liner ::placeholder { color: #6f6a60; }
+  .theme-liner :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+}
+
+@layer components {
+  /* Big category tabs (Music · Video · Games) */
+  .liner-tab {
+    font-family: var(--font-inter-tight), system-ui, sans-serif;
+    font-weight: 800;
+    font-size: clamp(36px, 9vw, 80px);
+    line-height: 0.9;
+    letter-spacing: -0.055em;
+    color: var(--faint);
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+  }
+  .liner-tab:hover { color: var(--muted); }
+  .liner-tab[aria-selected="true"] { color: var(--ink); }
+
+  /* Text filters; the active one is bold + underlined */
+  .liner-filter {
+    background: none;
+    border: 0;
+    padding: 0;
+    min-height: 44px;
+    color: var(--muted);
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .liner-filter:hover { color: var(--ink); }
+  .liner-filter[aria-pressed="true"] {
+    color: var(--ink);
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 6px;
+    text-decoration-thickness: 2px;
+  }
 }

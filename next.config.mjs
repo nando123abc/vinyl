@@ -12,6 +12,9 @@ const nextConfig = {
       { protocol: 'https', hostname: 'is3-ssl.mzstatic.com' },
       { protocol: 'https', hostname: 'is4-ssl.mzstatic.com' },
       { protocol: 'https', hostname: 'is5-ssl.mzstatic.com' },
+      // Film/TV posters (TMDB) and game covers (IGDB)
+      { protocol: 'https', hostname: 'image.tmdb.org', pathname: '/t/p/**' },
+      { protocol: 'https', hostname: 'images.igdb.com', pathname: '/igdb/image/upload/**' },
     ],
   },
 };

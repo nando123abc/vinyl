@@ -5,6 +5,8 @@ import { RECORDS_TABLE } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
+const isOwnedMusic = (r) => (r.media_type || "music") === "music" && !r.is_wishlist;
+
 export default async function DashboardPage() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
   const publicKey =
@@ -33,6 +35,8 @@ export default async function DashboardPage() {
     "created_at",
     "updated_at",
     "genre",
+    "media_type",
+    "is_wishlist",
   ].join(",");
   let data = [];
 
@@ -67,7 +71,8 @@ export default async function DashboardPage() {
     }
   }
 
-  const records = Array.isArray(data) ? data : [];
+  // Vinyl dashboard: only music, and only items actually owned (not wishlist).
+  const records = (Array.isArray(data) ? data : []).filter(isOwnedMusic);
 
   return (
     <main className="max-w-6xl mx-auto p-4 space-y-6">
