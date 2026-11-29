@@ -1,0 +1,486 @@
+"use client";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import ExportMenu from "./ExportMenu";
+import { deleteItems, duplicateItem, updateItems } from "@/app/admin-actions";
+import { displayCreator, displayTitle, mediaTypeOf } from "@/lib/media";
+import { normalizeCoverUrl } from "@/lib/covers";
+import { TODO_FILTERS } from "@/lib/catalog";
+import {
+  NOT_SET,
+  PAGE_SIZE,
+  SORTS,
+  VIEWS,
+  distinctValues,
+  filterManage,
+  formatOf,
+  manageParamsToSearch,
+  viewCounts,
+} from "@/lib/manage";
+
+const THUMB_W = { music: 44, video: 30, game: 35 };
+const shortDate = (v) =>
+  v ? new Date(v).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : "—";
+
+export default function ManageTable({ rows, numbers, initialParams }) {
+  const router = useRouter();
+  const [params, setParams] = useState(initialParams);
+  const [selected, setSelected] = useState(() => new Set());
+  const [status, setStatus] = useState(null); // { type, text }
+  const [pending, startTransition] = useTransition();
+  const [locationDraft, setLocationDraft] = useState(null); // null = closed
+  const numberMap = useMemo(() => new Map(Object.entries(numbers)), [numbers]);
+
+  const update = (patch) => setParams((p) => ({ ...p, page: 1, ...patch }));
+
+  // Keep the URL in sync (shareable, and the dashboard links in with ?view=attention&todo=…).
+  useEffect(() => {
+    const qs = manageParamsToSearch(params);
+    const next = `${location.pathname}${qs ? `?${qs}` : ""}`;
+    if (next !== `${location.pathname}${location.search}`) window.history.replaceState(null, "", next);
+  }, [params]);
+
+  const counts = useMemo(() => viewCounts(rows), [rows]);
+  const inViewOnly = useMemo(
+    () => filterManage(rows, { ...params, q: "", format: "", location: "", condition: "" }, numberMap),
+    [rows, params, numberMap]
+  );
+  const filtered = useMemo(() => filterManage(rows, params, numberMap), [rows, params, numberMap]);
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const page = Math.min(params.page, pages);
+  const pageRows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  const formats = distinctValues(inViewOnly, formatOf);
+  const locations = distinctValues(inViewOnly, (r) => r.location);
+  const conditions = distinctValues(inViewOnly, (r) => r.condition);
+
+  const visibleIds = pageRows.map((r) => r.id);
+  const allOnPage = visibleIds.length > 0 && visibleIds.every((id) => selected.has(id));
+  const toggle = (id) =>
+    setSelected((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  const toggleAll = () =>
+    setSelected((s) => {
+      const n = new Set(s);
+      if (allOnPage) visibleIds.forEach((id) => n.delete(id));
+      else visibleIds.forEach((id) => n.add(id));
+      return n;
+    });
+
+  function run(action, { success, clear = true } = {}) {
+    startTransition(async () => {
+      const res = await action();
+      if (res?.ok) {
+        setStatus({ type: "ok", text: success(res) });
+        if (clear) setSelected(new Set());
+        setLocationDraft(null);
+        router.refresh();
+      } else {
+        setStatus({ type: "error", text: res?.error || "Something went wrong." });
+      }
+    });
+  }
+
+  const ids = [...selected];
+  const plural = (n) => `${n} item${n === 1 ? "" : "s"}`;
+
+  const bulk = {
+    setLocation: () =>
+      run(() => updateItems(ids, { location: locationDraft || "" }), {
+        success: (r) => (locationDraft ? `Moved ${plural(r.count)} to “${locationDraft}”.` : `Cleared location on ${plural(r.count)}.`),
+      }),
+    favourite: () => run(() => updateItems(ids, { is_favorite: true }), { success: (r) => `Marked ${plural(r.count)} as favourite.` }),
+    wishlist: () => run(() => updateItems(ids, { is_wishlist: true }), { success: (r) => `Moved ${plural(r.count)} to the wishlist.` }),
+    remove: () => {
+      if (!window.confirm(`Delete ${plural(ids.length)}? This can't be undone.`)) return;
+      run(() => deleteItems(ids), { success: (r) => `Deleted ${plural(r.count)}.` });
+    },
+  };
+
+  const viewQuery = manageParamsToSearch({ ...params, page: 1, sort: "updated" });
+
+  return (
+    <>
+      <section className="flex flex-wrap items-end justify-between gap-5 pt-10 pb-6">
+        <div className="flex flex-col gap-2">
+          <span className="font-catalog text-xs text-muted">Admin</span>
+          <h1 className="text-[clamp(52px,9vw,80px)] leading-[0.9] font-extrabold tracking-[-0.055em]">Manage</h1>
+        </div>
+        <div className="flex flex-wrap gap-2.5">
+          <ExportMenu totalAll={rows.length} totalView={filtered.length} viewQuery={viewQuery} />
+          <Link
+            href="/admin/new"
+            className="inline-flex h-11 items-center bg-ink px-[18px] text-sm font-semibold text-paper hover:bg-signal hover:text-paper"
+          >
+            + Add to catalogue
+          </Link>
+        </div>
+      </section>
+
+      {/* Views + search */}
+      <div className="flex flex-col gap-y-1 border-t border-b border-t-ink border-b-rule py-1.5 lg:flex-row lg:items-center lg:gap-x-5">
+        <div className="-mx-4 flex items-center gap-5 overflow-x-auto px-4 lg:mx-0 lg:px-0">
+          {VIEWS.map((v) => (
+            <button
+              key={v.id}
+              type="button"
+              aria-pressed={params.view === v.id}
+              onClick={() => update({ view: v.id, todo: "" })}
+              className="liner-filter shrink-0"
+            >
+              {v.label}
+              <sup className={`ml-[3px] inline-block font-catalog text-[10px] font-normal ${v.warn && counts[v.id] ? "text-signal" : ""}`}>
+                {counts[v.id]}
+              </sup>
+            </button>
+          ))}
+        </div>
+        <label className="flex h-11 min-w-0 items-center gap-2 border-b border-ink lg:ml-auto lg:h-9 lg:w-[260px]">
+          <span className="sr-only">Search</span>
+          <input
+            type="search"
+            value={params.q}
+            onChange={(e) => update({ q: e.target.value })}
+            placeholder="Search title, creator, catalogue no."
+            className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none md:text-sm"
+          />
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="M20 20l-4-4" />
+          </svg>
+        </label>
+      </div>
+
+      {/* Dropdowns */}
+      <div className="flex flex-wrap items-center gap-x-[18px] gap-y-1 py-1.5 font-catalog text-xs text-[#3a3731]">
+        {params.view === "attention" ? (
+          <MonoSelect
+            label="Issue"
+            value={params.todo}
+            onChange={(todo) => update({ todo })}
+            options={[{ value: "", label: "Any" }, ...Object.entries(TODO_FILTERS).map(([id, t]) => ({ value: id, label: t.label }))]}
+          />
+        ) : null}
+        <MonoSelect label="Format" value={params.format} onChange={(format) => update({ format })} options={[{ value: "", label: "Any" }, ...formats.map((f) => ({ value: f, label: f }))]} />
+        <MonoSelect
+          label="Location"
+          value={params.location}
+          onChange={(loc) => update({ location: loc })}
+          options={[{ value: "", label: "Any" }, { value: NOT_SET, label: "Not set" }, ...locations.map((l) => ({ value: l, label: l }))]}
+        />
+        <MonoSelect
+          label="Condition"
+          value={params.condition}
+          onChange={(condition) => update({ condition })}
+          options={[{ value: "", label: "Any" }, { value: NOT_SET, label: "Not set" }, ...conditions.map((c) => ({ value: c, label: c }))]}
+        />
+        <MonoSelect label="Sort" value={params.sort} onChange={(sort) => update({ sort })} options={SORTS.map((s) => ({ value: s.id, label: s.label }))} />
+      </div>
+
+      {status ? (
+        <p role={status.type === "error" ? "alert" : "status"} className={`py-2 text-sm ${status.type === "error" ? "text-signal" : ""}`}>
+          {status.text}
+        </p>
+      ) : null}
+
+      {/* Bulk bar */}
+      {selected.size > 0 ? (
+        <div role="region" aria-label="Bulk actions" className="flex flex-wrap items-center gap-x-[18px] gap-y-1 bg-ink px-4 py-2 text-paper">
+          <span className="font-bold">{selected.size} selected</span>
+          <span aria-hidden="true" className="h-[18px] w-px bg-muted" />
+          {locationDraft === null ? (
+            <>
+              <BulkButton onClick={() => setLocationDraft("")} disabled={pending}>
+                Set location
+              </BulkButton>
+              <BulkButton onClick={bulk.favourite} disabled={pending}>
+                Mark favourite
+              </BulkButton>
+              <BulkButton onClick={bulk.wishlist} disabled={pending}>
+                Move to wishlist
+              </BulkButton>
+              <BulkButton onClick={bulk.remove} disabled={pending} className="text-[#ff8a80]">
+                Delete
+              </BulkButton>
+            </>
+          ) : (
+            <form
+              className="flex flex-wrap items-center gap-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                bulk.setLocation();
+              }}
+            >
+              <label className="flex items-center gap-2">
+                <span className="font-catalog text-xs text-rule">Location</span>
+                <input
+                  autoFocus
+                  value={locationDraft}
+                  onChange={(e) => setLocationDraft(e.target.value)}
+                  list="manage-locations"
+                  placeholder="Shelf A · Row 2 (empty clears)"
+                  className="h-9 w-56 border-0 border-b border-paper bg-transparent text-paper outline-none placeholder:text-rule"
+                />
+                <datalist id="manage-locations">
+                  {distinctValues(rows, (r) => r.location).map((l) => (
+                    <option key={l} value={l} />
+                  ))}
+                </datalist>
+              </label>
+              <BulkButton type="submit" disabled={pending}>
+                Apply
+              </BulkButton>
+              <BulkButton onClick={() => setLocationDraft(null)}>Cancel</BulkButton>
+            </form>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setSelected(new Set());
+              setLocationDraft(null);
+            }}
+            className="ml-auto min-h-11 font-catalog text-[13px] text-rule hover:text-paper md:min-h-8"
+          >
+            Clear
+          </button>
+        </div>
+      ) : null}
+
+      {/* Table */}
+      <div className="overflow-x-auto" role="region" aria-label="Collection" tabIndex={0}>
+        <table className="w-full min-w-[980px] border-collapse">
+          <thead>
+            <tr className="border-b border-ink text-left font-catalog text-[11px] text-muted">
+              <th scope="col" className="w-7 py-3 pr-2 pl-1 font-normal">
+                <input
+                  type="checkbox"
+                  aria-label="Select all on this page"
+                  checked={allOnPage}
+                  onChange={toggleAll}
+                  className="h-4 w-4 accent-[#111]"
+                />
+              </th>
+              {["No.", "Title", "Format", "Location", "Condition", "Flags", "Updated"].map((h) => (
+                <th key={h} scope="col" className="px-2 py-3 font-normal">
+                  {h}
+                </th>
+              ))}
+              <th scope="col" className="py-3 pr-1 pl-2 text-right font-normal">
+                Actions
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {pageRows.length === 0 ? (
+              <tr>
+                <td colSpan={9} className="py-12 text-center text-muted">
+                  Nothing matches. {rows.length === 0 ? <Link href="/admin/new" className="underline">Add your first item</Link> : null}
+                </td>
+              </tr>
+            ) : (
+              pageRows.map((r) => (
+                <Row
+                  key={r.id}
+                  r={r}
+                  number={numberMap.get(r.id)}
+                  checked={selected.has(r.id)}
+                  onToggle={() => toggle(r.id)}
+                  onDuplicate={() => run(() => duplicateItem(r.id), { success: () => `Duplicated “${displayTitle(r)}”.`, clear: false })}
+                  onWishlist={() =>
+                    run(() => updateItems([r.id], { is_wishlist: !r.is_wishlist }), {
+                      success: () => (r.is_wishlist ? `Moved “${displayTitle(r)}” to the collection.` : `Moved “${displayTitle(r)}” to the wishlist.`),
+                      clear: false,
+                    })
+                  }
+                  onDelete={() => {
+                    if (!window.confirm(`Delete “${displayTitle(r)}”? This can't be undone.`)) return;
+                    run(() => deleteItems([r.id]), { success: () => `Deleted “${displayTitle(r)}”.`, clear: false });
+                  }}
+                />
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Pagination */}
+      <nav aria-label="Pages" className="flex flex-wrap items-center justify-between gap-3 py-4 font-catalog text-xs text-muted">
+        <span>
+          {filtered.length === 0
+            ? "No items"
+            : `Showing ${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, filtered.length)} of ${filtered.length}`}
+        </span>
+        <span className="flex items-center gap-1">
+          <PageButton disabled={page <= 1} onClick={() => setParams((p) => ({ ...p, page: page - 1 }))}>
+            ← Prev
+          </PageButton>
+          {Array.from({ length: pages }, (_, i) => i + 1)
+            .filter((n) => n === 1 || n === pages || Math.abs(n - page) <= 1)
+            .map((n, i, arr) => (
+              <span key={n} className="flex items-center">
+                {i > 0 && n - arr[i - 1] > 1 ? <span className="px-1">…</span> : null}
+                <PageButton current={n === page} onClick={() => setParams((p) => ({ ...p, page: n }))}>
+                  {n}
+                </PageButton>
+              </span>
+            ))}
+          <PageButton disabled={page >= pages} onClick={() => setParams((p) => ({ ...p, page: page + 1 }))}>
+            Next →
+          </PageButton>
+        </span>
+      </nav>
+
+      <p className="mt-6 font-catalog text-[11px] text-muted">
+        Prefer the old form?{" "}
+        <Link href="/admin" className="underline underline-offset-4">
+          Classic admin
+        </Link>
+      </p>
+    </>
+  );
+}
+
+function Row({ r, number, checked, onToggle, onDuplicate, onWishlist, onDelete }) {
+  const type = mediaTypeOf(r);
+  const cover = normalizeCoverUrl(r.cover_url);
+  const title = displayTitle(r);
+  const cond = type === "music" ? [r.media_grade, r.sleeve_grade].filter(Boolean).join(" / ") : r.condition;
+  const flags = [r.is_favorite ? "♥" : null, r.lent_to ? "LENT" : null, r.is_wishlist ? "WISH" : null].filter(Boolean).join(" ");
+  const sub = type === "music" ? displayCreator(r) : [displayCreator(r), r.year].filter(Boolean).join(", ");
+
+  return (
+    <tr className={`border-b border-rule ${checked ? "bg-[#ebe6da]" : ""}`}>
+      <td className="py-2 pr-2 pl-1">
+        <input type="checkbox" checked={checked} onChange={onToggle} aria-label={`Select ${title}`} className="h-4 w-4 accent-[#111]" />
+      </td>
+      <td className="p-2 font-catalog text-xs whitespace-nowrap text-muted">{number || "—"}</td>
+      <td className="p-2">
+        <div className="flex items-center gap-3">
+          <span
+            className={`relative block h-11 shrink-0 overflow-hidden ${cover ? "bg-[#3a3a32]" : "border border-dashed border-signal"}`}
+            style={{ width: THUMB_W[type] }}
+            title={cover ? undefined : "Missing cover"}
+          >
+            {cover ? <Image src={cover} alt="" fill sizes="44px" className="object-cover" /> : null}
+          </span>
+          <span className="flex min-w-0 flex-col">
+            <Link href={`/item/${r.id}`} className="font-bold">
+              {title}
+            </Link>
+            <span className="text-[13px] text-[#4a463f]">{sub}</span>
+          </span>
+        </div>
+      </td>
+      <td className="p-2 text-sm">{[formatOf(r), r.edition].filter(Boolean).join(" · ") || "—"}</td>
+      <td className={`p-2 text-sm ${r.location ? "" : "text-signal"}`}>{r.location || "Not set"}</td>
+      <td className="p-2 text-sm">{cond || "—"}</td>
+      <td className="p-2 font-catalog text-[11px] whitespace-nowrap text-signal">{flags}</td>
+      <td className="p-2 font-catalog text-xs whitespace-nowrap text-muted">{shortDate(r.updated_at || r.created_at)}</td>
+      <td className="py-2 pr-1 pl-2 text-right whitespace-nowrap">
+        <Link href={`/admin/${r.id}/edit`} className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">
+          Edit
+        </Link>
+        <RowMenu title={title} wish={!!r.is_wishlist} onDuplicate={onDuplicate} onWishlist={onWishlist} onDelete={onDelete} />
+      </td>
+    </tr>
+  );
+}
+
+function RowMenu({ title, wish, onDuplicate, onWishlist, onDelete }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDoc = (e) => !ref.current?.contains(e.target) && setOpen(false);
+    const onKey = (e) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  const item = (labelText, fn, cls = "") => (
+    <li>
+      <button
+        type="button"
+        onClick={() => {
+          setOpen(false);
+          fn();
+        }}
+        className={`block w-full px-4 py-2.5 text-left text-sm hover:bg-[#ebe6da] ${cls}`}
+      >
+        {labelText}
+      </button>
+    </li>
+  );
+  return (
+    <span ref={ref} className="relative ml-2 inline-block">
+      <button
+        type="button"
+        aria-label={`More actions for ${title}`}
+        aria-haspopup="true"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="h-11 w-11 text-base font-bold hover:text-signal"
+      >
+        ···
+      </button>
+      {open ? (
+        <ul className="absolute top-11 right-0 z-20 w-48 border-2 border-ink bg-[#f9f7f2] text-left shadow-[6px_6px_0_rgba(17,17,17,0.12)]">
+          {item("Duplicate", onDuplicate)}
+          {item(wish ? "Move to collection" : "Move to wishlist", onWishlist)}
+          {item("Delete", onDelete, "text-signal border-t border-rule")}
+        </ul>
+      ) : null}
+    </span>
+  );
+}
+
+function BulkButton({ children, className = "", type = "button", ...props }) {
+  return (
+    <button type={type} {...props} className={`min-h-11 text-sm font-medium hover:underline disabled:opacity-60 md:min-h-8 ${className}`}>
+      {children}
+    </button>
+  );
+}
+
+function PageButton({ children, current, disabled, onClick }) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      aria-current={current ? "page" : undefined}
+      onClick={onClick}
+      className={`min-h-11 min-w-8 px-2 md:min-h-8 ${current ? "text-ink underline underline-offset-4" : "hover:text-ink"} disabled:opacity-40`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function MonoSelect({ label, value, onChange, options }) {
+  return (
+    <label className="inline-flex min-h-11 items-center gap-1 md:min-h-8">
+      <span>{label}:</span>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="field-sizing-content max-w-[14rem] cursor-pointer appearance-none truncate bg-transparent text-ink outline-none"
+      >
+        {options.map((o) => (
+          <option key={o.value || "any"} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+      <span aria-hidden="true">▾</span>
+    </label>
+  );
+}

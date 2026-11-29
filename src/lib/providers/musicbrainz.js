@@ -60,3 +60,119 @@ export async function getRelease(mbid) {
     return null;
   }
 }
+
+// ── Search + form prefill (admin smart fill) ─────────────────────────────────────────
+// MusicBrainz allows ~1 request/second per client. Space our calls out per server instance
+// and cache responses, so typing in the search box can't trip the limit.
+let lastCall = 0;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function throttledFetch(url, init, retries = 1) {
+  const wait = lastCall + 1100 - Date.now();
+  lastCall = Math.max(Date.now(), lastCall + 1100);
+  if (wait > 0) await sleep(wait);
+  const res = await fetch(url, init);
+  // 503 = rate limited / busy: back off once, then give up (the UI says "try again").
+  if (res.status === 503 && retries > 0) {
+    await sleep(1500);
+    return throttledFetch(url, init, retries - 1);
+  }
+  return res;
+}
+
+export class MusicBrainzBusyError extends Error {}
+
+function mbFormat(media = []) {
+  const f = media.map((m) => m.format).filter(Boolean);
+  const counts = {};
+  for (const x of f) counts[x] = (counts[x] || 0) + 1;
+  return Object.entries(counts)
+    .map(([x, n]) => (n > 1 ? `${n}×${x}` : x))
+    .join(" + ");
+}
+
+/** Map a MusicBrainz media format ("12\" Vinyl", "CD", "Cassette") to our format group. */
+export function formatGroupFromMb(formatText = "") {
+  const f = formatText.toLowerCase();
+  if (f.includes("vinyl") || /\b(7|10|12)"/.test(f)) return "Vinyl";
+  if (f.includes("cd")) return "CD";
+  if (f.includes("cassette")) return "Cassette";
+  return null;
+}
+
+const releaseGroupCover = (rgid, size = 250) =>
+  rgid ? `https://coverartarchive.org/release-group/${rgid}/front-${size}` : null;
+
+/** Free-text release search. Returns up to 10 normalised results. */
+export async function searchReleases(query) {
+  const q = String(query || "").trim();
+  if (q.length < 2) return [];
+  const url = `${MB_BASE}/release/?query=${encodeURIComponent(q)}&dismax=true&fmt=json&limit=10`;
+  const res = await throttledFetch(url, {
+    headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+    next: { revalidate: 86400 },
+  });
+  if (res.status === 503) throw new MusicBrainzBusyError("MusicBrainz is busy");
+  if (!res.ok) throw new Error(`MusicBrainz ${res.status}`);
+  const data = await res.json();
+  return (data.releases || []).map((r) => {
+    const format = mbFormat(r.media);
+    return {
+      source: "musicbrainz",
+      musicbrainz_release_id: r.id,
+      album: r.title,
+      artist: (r["artist-credit"] || []).map((a) => a.name + (a.joinphrase || "")).join("").trim(),
+      year: r.date ? Number(String(r.date).slice(0, 4)) || null : null,
+      country: r.country || null,
+      label: (r["label-info"] || []).map((l) => l?.label?.name).filter(Boolean)[0] || null,
+      format,
+      format_group: formatGroupFromMb(format),
+      thumb_url: releaseGroupCover(r["release-group"]?.id),
+      release_group_id: r["release-group"]?.id || null,
+    };
+  });
+}
+
+/** First front image for a release (or its release group) from Cover Art Archive, or null. */
+export async function coverArtFor(mbid, rgid) {
+  for (const path of [`release/${mbid}`, rgid ? `release-group/${rgid}` : null].filter(Boolean)) {
+    try {
+      const res = await fetch(`https://coverartarchive.org/${path}`, {
+        headers: { Accept: "application/json" },
+        next: { revalidate: 86400 },
+      });
+      if (!res.ok) continue;
+      const data = await res.json();
+      const img = (data.images || []).find((i) => i.front) || data.images?.[0];
+      const url = img?.thumbnails?.["500"] || img?.thumbnails?.large || img?.image;
+      if (url) return url.replace(/^http:/, "https:");
+    } catch {
+      // try the next source
+    }
+  }
+  return null;
+}
+
+/** Details for prefilling the add form after a result is picked. */
+export async function getReleaseForForm(mbid) {
+  if (!mbid || !MBID_RE.test(String(mbid))) return null;
+  const res = await throttledFetch(`${MB_BASE}/release/${mbid}?inc=artist-credits+labels+release-groups+media&fmt=json`, {
+    headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+    next: { revalidate: 86400 },
+  });
+  if (res.status === 503) throw new MusicBrainzBusyError("MusicBrainz is busy");
+  if (!res.ok) return null;
+  const r = await res.json();
+  const format = mbFormat(r.media);
+  return {
+    source: "musicbrainz",
+    musicbrainz_release_id: r.id,
+    album: r.title,
+    artist: (r["artist-credit"] || []).map((a) => a.name + (a.joinphrase || "")).join("").trim(),
+    year: r.date ? Number(String(r.date).slice(0, 4)) || null : null,
+    label: [...new Set((r["label-info"] || []).map((l) => l?.label?.name).filter(Boolean))].join(", ") || null,
+    format,
+    format_group: formatGroupFromMb(format),
+    cover_url: await coverArtFor(r.id, r["release-group"]?.id),
+    release_group_id: r["release-group"]?.id || null,
+  };
+}

@@ -1,6 +1,6 @@
 import { createBrowserClient } from '@supabase/ssr';
 
-// Browser client used by /admin, /admin/catalogue and the dashboard.
+// Browser client used by the classic /admin and /dashboard/classic.
 // It uses @supabase/ssr so the session lives in cookies: the same session the server sees
 // after signing in on the front page (previously supabase-js kept it in localStorage).
 let client;

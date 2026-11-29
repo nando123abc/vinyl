@@ -1,0 +1,737 @@
+"use client";
+import { useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import SmartSearch from "./SmartSearch";
+import CoverArt from "@/components/vault/CoverArt";
+import { saveItem, deleteItems } from "@/app/admin-actions";
+import { emptyForm, mapIgdbPlatforms } from "@/lib/adminRecords";
+import {
+  FORMATS,
+  GRADES,
+  PLATFORMS,
+  PLAY_STATUSES,
+  cardMeta,
+  cardSubtitle,
+  displayTitle,
+  musicFormatGroup,
+} from "@/lib/media";
+
+const TYPES = [
+  { id: "music", label: "Music" },
+  { id: "video", label: "Video" },
+  { id: "game", label: "Game" },
+];
+const SOURCE = { music: "MusicBrainz", video: "TMDB", game: "IGDB" };
+const NOUN = { music: "release", video: "title", game: "game" };
+const FACT_FIELDS = {
+  music: ["artist", "album", "year", "genre", "cover_url"],
+  video: ["title", "creator", "year", "seasons", "cover_url"],
+  game: ["title", "creator", "year", "cover_url"],
+};
+
+const label = "font-catalog text-xs text-muted";
+const underlineInput =
+  "h-10 w-full border-0 border-b border-ink bg-transparent p-0 text-[15px] text-ink outline-none focus-visible:border-b-2 aria-[invalid=true]:border-signal";
+
+/**
+ * Add (mode="new") and Edit (mode="edit") for every media type, per the Admin — Add board.
+ * Server actions do the writes; this component only manages form state.
+ */
+export default function ItemForm({
+  mode = "new",
+  initialForm,
+  initialType = "music",
+  nextNumbers = {},
+  itemNumber = "",
+  locations = [],
+}) {
+  const router = useRouter();
+  const editing = mode === "edit";
+  const [form, setForm] = useState(() => initialForm || emptyForm(initialType));
+  const [picked, setPicked] = useState(null); // { key, source facts } from a lookup
+  const [manual, setManual] = useState(() => editing && !hasExternalId(initialForm));
+  const [label_, setLabel] = useState(""); // record label from MusicBrainz (display only)
+  const [suggested, setSuggested] = useState([]);
+  const [coverStatus, setCoverStatus] = useState("");
+  const [errors, setErrors] = useState({});
+  const [duplicate, setDuplicate] = useState(null);
+  const [notice, setNotice] = useState(null);
+  const [failure, setFailure] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [searchKey, setSearchKey] = useState(0); // remounts the search box on reset
+  const topRef = useRef(null);
+
+  const type = form.media_type;
+  const set = (patch) => {
+    setForm((f) => ({ ...f, ...patch }));
+    setDuplicate(null);
+    setErrors((e) => {
+      const next = { ...e };
+      for (const k of Object.keys(patch)) delete next[k];
+      return next;
+    });
+  };
+
+  const hasFacts =
+    manual || !!picked || (editing && FACT_FIELDS[type].some((k) => form[k])) || Object.keys(errors).some((k) => FACT_FIELDS[type].includes(k));
+  const factsEditable = manual || Object.keys(errors).some((k) => FACT_FIELDS[type].includes(k));
+
+  function switchType(next) {
+    if (editing || next === type) return;
+    setForm(emptyForm(next));
+    setPicked(null);
+    setManual(false);
+    setSuggested([]);
+    setErrors({});
+    setDuplicate(null);
+    setLabel("");
+    setCoverStatus("");
+  }
+
+  // ── Picking a lookup result ────────────────────────────────────────────────────────
+  async function onPick(r) {
+    setDuplicate(null);
+    setManual(false);
+    setErrors({});
+    if (type === "music") {
+      setPicked({ key: r.musicbrainz_release_id });
+      setLabel(r.label || "");
+      setForm((f) => ({
+        ...f,
+        artist: r.artist || "",
+        album: r.album || "",
+        year: r.year ? String(r.year) : "",
+        musicbrainz_release_id: r.musicbrainz_release_id,
+        // Keep a format already chosen; otherwise use the release's.
+        format: f.format || r.format_group || "",
+        cover_url: "",
+      }));
+      setCoverStatus("loading");
+      const p = new URLSearchParams({ id: r.musicbrainz_release_id, artist: r.artist || "", album: r.album || "" });
+      if (r.release_group_id) p.set("rg", r.release_group_id);
+      try {
+        const res = await fetch(`/api/lookup/music?${p}`);
+        const body = await res.json().catch(() => ({}));
+        const url = body?.result?.cover_url || "";
+        setForm((f) => (f.musicbrainz_release_id === r.musicbrainz_release_id ? { ...f, cover_url: url } : f));
+        setCoverStatus(url ? "found" : "missing");
+      } catch {
+        setCoverStatus("missing");
+      }
+      return;
+    }
+
+    if (type === "video") {
+      setPicked({ key: `${r.tmdb_type}-${r.tmdb_id}` });
+      const apply = (v) =>
+        setForm((f) => ({
+          ...f,
+          title: v.title || "",
+          creator: v.creator || f.creator || "",
+          year: v.year ? String(v.year) : "",
+          cover_url: v.cover_url || "",
+          tmdb_id: v.tmdb_id ? String(v.tmdb_id) : "",
+          tmdb_type: v.tmdb_type || "",
+          sub_type: v.sub_type === "tv" ? "tv" : "movie",
+          seasons: v.seasons || f.seasons || "",
+        }));
+      apply(r);
+      setCoverStatus(r.cover_url ? "found" : "missing");
+      // Search results don't include the director / showrunner or seasons.
+      try {
+        const res = await fetch(`/api/lookup/video?id=${r.tmdb_id}&type=${r.tmdb_type}`);
+        const body = await res.json().catch(() => ({}));
+        if (res.ok && body.result) apply({ ...r, ...body.result });
+      } catch {
+        // Keep the basic details.
+      }
+      return;
+    }
+
+    setPicked({ key: String(r.igdb_id) });
+    const platforms = mapIgdbPlatforms(r.platforms);
+    setSuggested(platforms);
+    setForm((f) => ({
+      ...f,
+      title: r.title || "",
+      creator: r.creator || "",
+      year: r.year ? String(r.year) : "",
+      cover_url: r.cover_url || "",
+      igdb_id: r.igdb_id ? String(r.igdb_id) : "",
+      platform: f.platform || (platforms.length === 1 ? platforms[0] : ""),
+    }));
+    setCoverStatus(r.cover_url ? "found" : "missing");
+  }
+
+  async function findCover() {
+    if (!form.artist || !form.album) {
+      setErrors((e) => ({ ...e, cover_url: "Enter the artist and album first." }));
+      return;
+    }
+    setCoverStatus("loading");
+    try {
+      const res = await fetch(`/api/cover?artist=${encodeURIComponent(form.artist)}&album=${encodeURIComponent(form.album)}`);
+      const { image } = await res.json();
+      if (image) set({ cover_url: image });
+      setCoverStatus(image ? "found" : "missing");
+    } catch {
+      setCoverStatus("missing");
+    }
+  }
+
+  // ── Saving ─────────────────────────────────────────────────────────────────────────
+  async function save(next, { allowDuplicate = false } = {}) {
+    setSaving(true);
+    setFailure("");
+    setNotice(null);
+    const res = await saveItem(form, { allowDuplicate });
+    setSaving(false);
+    if (res.ok) {
+      if (next === "another") {
+        setNotice({ text: `Saved “${displayTitle(form)}”. Add the next one.`, href: `/item/${res.id}` });
+        setForm(emptyForm(type));
+        setPicked(null);
+        setManual(false);
+        setSuggested([]);
+        setLabel("");
+        setCoverStatus("");
+        setDuplicate(null);
+        setSearchKey((k) => k + 1);
+        topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        router.refresh(); // next catalogue number
+      } else {
+        router.push(`/item/${res.id}`);
+        router.refresh();
+      }
+      return;
+    }
+    if (res.errors) {
+      setErrors(res.errors);
+      if (Object.keys(res.errors).some((k) => FACT_FIELDS[type].includes(k))) setManual(true);
+      const first = Object.keys(res.errors)[0];
+      requestAnimationFrame(() => document.getElementById(`f-${first}`)?.focus());
+      return;
+    }
+    if (res.duplicate) {
+      setDuplicate({ ...res.duplicate, next });
+      return;
+    }
+    setFailure(res.error || "Couldn't save. Try again.");
+  }
+
+  async function onDelete() {
+    if (!window.confirm(`Delete “${displayTitle(form)}” from your vault? This can't be undone.`)) return;
+    const res = await deleteItems([form.id]);
+    if (res.ok) {
+      router.push("/admin/manage");
+      router.refresh();
+    } else setFailure(res.error || "Couldn't delete.");
+  }
+
+  // ── Preview card data ──────────────────────────────────────────────────────────────
+  const previewItem = { ...form, id: form.id || "preview" };
+  const previewNo = form.is_wishlist ? "Wishlist" : editing ? itemNumber : nextNumbers[type] || "";
+
+  return (
+    <div ref={topRef} className="scroll-mt-6">
+      {notice ? (
+        <div role="status" className="mt-6 flex flex-wrap items-center gap-3 border border-ink px-4 py-3 text-sm">
+          <span>{notice.text}</span>
+          <Link href={notice.href} className="underline underline-offset-4">
+            View it
+          </Link>
+        </div>
+      ) : null}
+
+      {/* 01 — What is it? */}
+      {!editing ? (
+        <section className="flex flex-wrap items-baseline gap-x-9 gap-y-3 border-t-2 border-ink pt-4 pb-6">
+          <span className={`${label} w-[150px]`}>01 — What is it?</span>
+          <div role="tablist" aria-label="Media type" className="flex flex-wrap gap-5 md:gap-7">
+            {TYPES.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={type === t.id}
+                onClick={() => switchType(t.id)}
+                className={`text-[clamp(36px,6vw,52px)] leading-[0.95] font-extrabold tracking-[-0.05em] ${
+                  type === t.id ? "text-ink" : "text-faint hover:text-muted"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      <section
+        className={`grid grid-cols-1 gap-9 pt-4 lg:grid-cols-[300px_minmax(0,1fr)_232px] ${
+          editing ? "border-t-2 border-ink" : "border-t border-ink"
+        }`}
+      >
+        {/* 02 — Find it */}
+        <SmartSearch
+          key={`${type}-${searchKey}`}
+          type={type}
+          pickedKey={picked?.key}
+          onPick={onPick}
+          onManual={() => {
+            setManual(true);
+            setPicked(null);
+            requestAnimationFrame(() => document.getElementById(`f-${FACT_FIELDS[type][0]}`)?.focus());
+          }}
+        />
+
+        <div className="flex min-w-0 flex-col gap-[22px]">
+          {/* 03 — About it */}
+          <div className="flex flex-col">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 pb-2">
+              <span className={label}>03 — About the {NOUN[type]}</span>
+              {hasFacts && !factsEditable ? (
+                <span className="font-catalog text-[11px] text-muted">
+                  {picked || hasExternalId(form) ? `from ${SOURCE[type]}` : "entered manually"} ·{" "}
+                  <button type="button" onClick={() => setManual(true)} className="underline hover:text-signal">
+                    edit
+                  </button>
+                </span>
+              ) : null}
+            </div>
+
+            {!hasFacts ? (
+              <p className="border-t border-rule pt-3 text-sm text-muted">
+                Search {SOURCE[type]} on the left and pick a match, or enter the details manually.
+              </p>
+            ) : factsEditable ? (
+              <FactInputs type={type} form={form} set={set} errors={errors} onFindCover={findCover} coverStatus={coverStatus} />
+            ) : (
+              <FactRows type={type} form={form} label={label_} coverStatus={coverStatus} />
+            )}
+          </div>
+
+          {/* 04 — Your copy */}
+          <YourCopy type={type} form={form} set={set} errors={errors} suggested={suggested} locations={locations} />
+        </div>
+
+        {/* Preview */}
+        <aside className="flex flex-col gap-3" aria-label="Preview">
+          <span className={label}>Preview</span>
+          <div className="flex flex-col gap-2.5 border border-rule bg-[#f9f7f2] p-4">
+            <CoverArt key={form.cover_url || "none"} item={previewItem} sizes="200px" />
+            <div className="flex justify-between gap-2 border-t border-rule pt-2 font-catalog text-[11px] text-muted">
+              <span>{previewNo}</span>
+              <span className={`truncate ${type === "video" && form.format === "4K UHD" ? "text-signal" : ""}`}>
+                {cardMeta(previewItem)}
+              </span>
+            </div>
+            <div className="-mt-1 flex flex-col gap-0.5">
+              <span className="font-bold">{displayTitle(previewItem)}</span>
+              <span className="text-sm text-[#4a463f]">{cardSubtitle(previewItem)}</span>
+            </div>
+          </div>
+          {!editing && !form.is_wishlist && previewNo ? (
+            <span className="font-catalog text-[11px] leading-normal text-muted">{previewNo} will be the next catalogue number.</span>
+          ) : null}
+        </aside>
+      </section>
+
+      {/* Footer */}
+      {duplicate ? (
+        <div role="alert" className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 border-2 border-signal px-4 py-3">
+          <span className="font-semibold">{duplicate.message}</span>
+          <button
+            type="button"
+            onClick={() => save(duplicate.next, { allowDuplicate: true })}
+            className="min-h-11 font-semibold underline underline-offset-4 hover:text-signal"
+          >
+            Add another copy
+          </button>
+          <Link href={`/item/${duplicate.id}`} className="min-h-11 content-center underline underline-offset-4">
+            View the one you own
+          </Link>
+        </div>
+      ) : null}
+      {failure ? (
+        <p role="alert" className="mt-6 text-sm text-signal">
+          {failure}
+        </p>
+      ) : null}
+      {Object.keys(errors).length ? (
+        <p role="alert" className="mt-6 text-sm text-signal">
+          Check the highlighted fields.
+        </p>
+      ) : null}
+
+      <div className="mt-8 flex flex-wrap items-center justify-end gap-3.5 border-t-2 border-ink pt-4">
+        <Link
+          href={editing ? `/item/${form.id}` : "/admin/manage"}
+          className="mr-auto inline-flex min-h-11 items-center font-medium underline underline-offset-4"
+        >
+          Cancel
+        </Link>
+        {editing ? (
+          <button type="button" onClick={onDelete} className="min-h-11 px-2 font-medium text-signal underline underline-offset-4">
+            Delete
+          </button>
+        ) : (
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => save("another")}
+            className="h-12 border border-ink px-[18px] font-semibold hover:bg-ink/5 disabled:opacity-60"
+          >
+            Save and add another
+          </button>
+        )}
+        <button
+          type="button"
+          disabled={saving}
+          onClick={() => save("view")}
+          className="h-12 bg-ink px-[22px] font-semibold text-paper hover:bg-signal disabled:opacity-60"
+        >
+          {saving ? "Saving…" : editing ? "Save changes" : "Save to catalogue"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function hasExternalId(f) {
+  return !!(f && (f.musicbrainz_release_id || f.tmdb_id || f.igdb_id));
+}
+
+// ── Step 03 pieces ───────────────────────────────────────────────────────────────────
+
+function FactRows({ type, form, label: recordLabel, coverStatus }) {
+  const coverText =
+    coverStatus === "loading"
+      ? "Finding cover…"
+      : form.cover_url
+        ? `${type === "music" ? "Cover Art Archive" : SOURCE[type]} ✓`
+        : "No cover found";
+  const rows =
+    type === "music"
+      ? [
+          ["Artist", form.artist],
+          ["Album", form.album],
+          ["Year", form.year],
+          ["Label", recordLabel],
+          ["Genre", form.genre],
+          ["Cover", coverText],
+        ]
+      : type === "video"
+        ? [
+            ["Title", form.title],
+            ["Type", form.sub_type === "tv" ? "TV series" : "Film"],
+            [form.sub_type === "tv" ? "Showrunner" : "Director", form.creator],
+            ["Year", form.year],
+            ["Seasons", form.sub_type === "tv" ? form.seasons : ""],
+            ["Poster", coverText],
+          ]
+        : [
+            ["Title", form.title],
+            ["Developer", form.creator],
+            ["Year", form.year],
+            ["Cover", coverText],
+          ];
+  return (
+    <dl>
+      {rows
+        .filter(([k, v]) => v || ["Cover", "Poster"].includes(k))
+        .map(([k, v]) => (
+          <div key={k} className="flex justify-between gap-3 border-t border-rule py-2.5">
+            <dt className="font-catalog text-xs text-muted">{k}</dt>
+            <dd className={`text-right font-semibold ${v === "No cover found" ? "text-signal" : ""}`}>{v}</dd>
+          </div>
+        ))}
+    </dl>
+  );
+}
+
+function FactInputs({ type, form, set, errors, onFindCover, coverStatus }) {
+  return (
+    <div className="grid grid-cols-1 gap-x-6 gap-y-3.5 border-t border-rule pt-3 sm:grid-cols-2">
+      {type === "music" ? (
+        <>
+          <Field name="artist" label="Artist *" form={form} set={set} errors={errors} />
+          <Field name="album" label="Album *" form={form} set={set} errors={errors} />
+          <Field name="year" label="Year" form={form} set={set} errors={errors} inputMode="numeric" />
+          <Field name="genre" label="Genre" form={form} set={set} errors={errors} placeholder="e.g. Jazz, Hip-Hop" />
+        </>
+      ) : (
+        <>
+          <Field name="title" label="Title *" form={form} set={set} errors={errors} className="sm:col-span-2" />
+          {type === "video" ? (
+            <fieldset className="flex flex-col gap-1 sm:col-span-2">
+              <legend className={label}>Type</legend>
+              <div className="flex gap-6">
+                {[
+                  ["movie", "Film"],
+                  ["tv", "TV series"],
+                ].map(([v, l]) => (
+                  <label key={v} className="flex min-h-11 items-center gap-2 font-medium">
+                    <input
+                      type="radio"
+                      name="sub_type"
+                      checked={form.sub_type === v}
+                      onChange={() => set({ sub_type: v })}
+                      className="h-[18px] w-[18px] accent-[#111]"
+                    />
+                    {l}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ) : null}
+          <Field
+            name="creator"
+            label={type === "game" ? "Developer" : form.sub_type === "tv" ? "Showrunner" : "Director"}
+            form={form}
+            set={set}
+            errors={errors}
+          />
+          <Field name="year" label="Year" form={form} set={set} errors={errors} inputMode="numeric" />
+          {type === "video" && form.sub_type === "tv" ? (
+            <Field name="seasons" label="Seasons" form={form} set={set} errors={errors} placeholder="e.g. 1–5" />
+          ) : null}
+        </>
+      )}
+      <div className="flex items-end gap-3 sm:col-span-2">
+        <Field
+          name="cover_url"
+          label={type === "video" ? "Poster image link" : "Cover image link"}
+          form={form}
+          set={set}
+          errors={errors}
+          className="flex-1"
+          placeholder="https://…"
+        />
+        {type === "music" ? (
+          <button
+            type="button"
+            onClick={onFindCover}
+            className="mb-0.5 h-10 shrink-0 border border-ink px-3 text-sm font-semibold hover:bg-ink/5"
+          >
+            {coverStatus === "loading" ? "Finding…" : "Find cover"}
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+// ── Step 04 ──────────────────────────────────────────────────────────────────────────
+
+function YourCopy({ type, form, set, errors, suggested, locations }) {
+  const isGame = type === "game";
+  const options = isGame ? PLATFORMS : FORMATS[type];
+  // Music formats are stored granularly ("LP", "7-inch single"); the control shows the group
+  // and only overwrites the stored value when you pick a different group.
+  const selected = isGame ? form.platform : type === "music" ? (form.format ? musicFormatGroup(form.format) : "") : form.format;
+  const choose = (o) => {
+    if (isGame) set({ platform: o });
+    else if (type === "music" && form.format && musicFormatGroup(form.format) === o) return;
+    else set({ format: o });
+  };
+  const errKey = isGame ? "platform" : "format";
+
+  return (
+    <div className="flex flex-col gap-3.5">
+      <span className={`${label} border-b border-ink pb-2`}>04 — Your copy</span>
+
+      <div className="flex flex-col gap-2">
+        <span id="fmt-label" className={label}>
+          {isGame ? "Platform *" : "Format *"}
+          {type === "music" && form.format && !FORMATS.music.includes(form.format) ? ` · stored as “${form.format}”` : ""}
+        </span>
+        <div
+          role="radiogroup"
+          aria-labelledby="fmt-label"
+          aria-invalid={!!errors[errKey]}
+          id={`f-${errKey}`}
+          tabIndex={-1}
+          className={`flex flex-wrap self-start pt-px pl-px ${errors[errKey] ? "outline outline-1 outline-signal" : ""}`}
+        >
+          {options.map((o) => {
+            const on = selected === o;
+            return (
+              <button
+                key={o}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => choose(o)}
+                className={`-mt-px -ml-px h-11 border border-ink px-4 text-sm font-semibold md:h-10 ${
+                  on ? "bg-ink text-paper" : "hover:bg-ink/5"
+                } ${isGame && suggested.length && !suggested.includes(o) ? "text-muted" : ""}`}
+              >
+                {o}
+              </button>
+            );
+          })}
+        </div>
+        {isGame && suggested.length > 1 ? (
+          <span className="font-catalog text-[11px] text-muted">Released on: {suggested.join(", ")}</span>
+        ) : null}
+        <FieldError name={errKey} errors={errors} />
+      </div>
+
+      <div className="grid grid-cols-1 gap-x-6 gap-y-3.5 sm:grid-cols-2">
+        {type === "music" ? (
+          <>
+            <Field name="edition" label="Pressing" form={form} set={set} errors={errors} placeholder="e.g. Mono reissue" />
+            <Field name="quantity" label="Copies" form={form} set={set} errors={errors} inputMode="numeric" />
+            <SelectField name="media_grade" label="Media grade" form={form} set={set} options={["", ...GRADES]} />
+            <SelectField name="sleeve_grade" label="Sleeve grade" form={form} set={set} options={["", ...GRADES]} />
+            <LocationField form={form} set={set} errors={errors} locations={locations} />
+            <Field name="acquired_on" label="Acquired on" type="date" form={form} set={set} errors={errors} />
+            <Field name="price_paid" label="Price paid" form={form} set={set} errors={errors} inputMode="decimal" placeholder="$" />
+            <Field name="spotify_url" label="Spotify link" type="url" form={form} set={set} errors={errors} placeholder="https://open.spotify.com/…" />
+          </>
+        ) : type === "video" ? (
+          <>
+            <Field name="edition" label="Edition" form={form} set={set} errors={errors} placeholder="Steelbook, Criterion…" />
+            <Field name="disc_count" label="Discs" form={form} set={set} errors={errors} inputMode="numeric" />
+            <Field name="hdr" label="HDR" form={form} set={set} errors={errors} placeholder="Dolby Vision, HDR10" />
+            <Field name="audio" label="Audio" form={form} set={set} errors={errors} placeholder="Dolby Atmos" />
+            <Field name="region" label="Region" form={form} set={set} errors={errors} placeholder="Free / A / B" />
+            <Field name="condition" label="Condition" form={form} set={set} errors={errors} placeholder="Sealed, Like new…" />
+            <LocationField form={form} set={set} errors={errors} locations={locations} />
+            <Field name="acquired_on" label="Acquired on" type="date" form={form} set={set} errors={errors} />
+            <Field name="price_paid" label="Price paid" form={form} set={set} errors={errors} inputMode="decimal" placeholder="$" />
+          </>
+        ) : (
+          <>
+            <Field name="edition" label="Edition" form={form} set={set} errors={errors} placeholder="Standard, Collector's…" />
+            <SelectField
+              name="play_status"
+              label="Status"
+              form={form}
+              set={set}
+              options={PLAY_STATUSES.map((s) => ({ value: s.id, label: s.label }))}
+            />
+            <Field name="condition" label="Condition" form={form} set={set} errors={errors} placeholder="Sealed, Good…" />
+            <LocationField form={form} set={set} errors={errors} locations={locations} />
+            <Field name="acquired_on" label="Acquired on" type="date" form={form} set={set} errors={errors} />
+            <Field name="price_paid" label="Price paid" form={form} set={set} errors={errors} inputMode="decimal" placeholder="$" />
+          </>
+        )}
+        <Field name="lent_to" label="Lent to" form={form} set={set} errors={errors} placeholder="Name, if it's out" />
+      </div>
+
+      <label className="flex flex-col gap-1">
+        <span className={label}>Notes</span>
+        <textarea
+          rows={2}
+          value={form.notes}
+          onChange={(e) => set({ notes: e.target.value })}
+          placeholder={type === "music" ? "Signed, colour vinyl, where you found it…" : "Where you found it, what's in the case…"}
+          className="resize-y border-0 border-b border-ink bg-transparent py-1.5 text-[15px] text-ink outline-none focus-visible:border-b-2"
+        />
+      </label>
+
+      <div className="flex flex-wrap gap-x-7">
+        <Check name="is_favorite" label="Favourite" form={form} set={set} accent="#c0271b" />
+        <Check name="is_wishlist" label="Wishlist (don't own yet)" form={form} set={set} />
+        {type === "music" ? <Check name="is_special" label="Special (signed, limited…)" form={form} set={set} /> : null}
+      </div>
+    </div>
+  );
+}
+
+// ── Field helpers ────────────────────────────────────────────────────────────────────
+
+function Field({ name, label: text, form, set, errors, type = "text", className = "", placeholder, inputMode, list }) {
+  const id = `f-${name}`;
+  const err = errors?.[name];
+  return (
+    <label className={`flex flex-col gap-1 ${className}`} htmlFor={id}>
+      <span className={label}>{text}</span>
+      <input
+        id={id}
+        type={type}
+        value={form[name] ?? ""}
+        onChange={(e) => set({ [name]: e.target.value })}
+        placeholder={placeholder}
+        inputMode={inputMode}
+        list={list}
+        aria-invalid={!!err}
+        aria-describedby={err ? `${id}-err` : undefined}
+        className={underlineInput}
+      />
+      <FieldError name={name} errors={errors} />
+    </label>
+  );
+}
+
+function FieldError({ name, errors }) {
+  const err = errors?.[name];
+  if (!err) return null;
+  return (
+    <span id={`f-${name}-err`} className="text-[13px] text-signal">
+      {err}
+    </span>
+  );
+}
+
+function LocationField({ form, set, errors, locations }) {
+  return (
+    <div className="flex flex-col">
+      <Field
+        name="location"
+        label="Location"
+        form={form}
+        set={set}
+        errors={errors}
+        placeholder="Shelf A · Row 2"
+        list="f-location-list"
+      />
+      {/* Suggest locations already used in the vault. */}
+      <datalist id="f-location-list">
+        {locations.map((l) => (
+          <option key={l} value={l} />
+        ))}
+      </datalist>
+    </div>
+  );
+}
+
+function SelectField({ name, label: text, form, set, options }) {
+  const id = `f-${name}`;
+  const values = options.map((o) => (typeof o === "string" ? { value: o, label: o || "—" } : o));
+  if (form[name] && !values.some((o) => o.value === form[name])) values.push({ value: form[name], label: form[name] });
+  return (
+    <label className="flex flex-col gap-1" htmlFor={id}>
+      <span className={label}>{text}</span>
+      <select
+        id={id}
+        value={form[name] ?? ""}
+        onChange={(e) => set({ [name]: e.target.value })}
+        className="h-10 w-full cursor-pointer border-0 border-b border-ink bg-transparent p-0 text-[15px] text-ink outline-none"
+      >
+        {values.map((o) => (
+          <option key={o.value || "none"} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function Check({ name, label: text, form, set, accent = "#111" }) {
+  return (
+    <label className="flex min-h-11 items-center gap-2 font-medium">
+      <input
+        type="checkbox"
+        checked={!!form[name]}
+        onChange={(e) => set({ [name]: e.target.checked })}
+        className="h-[18px] w-[18px]"
+        style={{ accentColor: accent }}
+      />
+      {text}
+    </label>
+  );
+}

@@ -111,3 +111,31 @@ export const getCatalogIndex = cache(async () => {
     .eq("owner_id", scope.user.id);
   return data || [];
 });
+
+/** Every stored column of one of the current user's records (for the edit form), or null. */
+export async function getFullRecord(id) {
+  if (!UUID_RE.test(String(id))) return null;
+  const scope = await ownerScope();
+  if (!scope) return null;
+  const { data, error } = await scope.supabase
+    .from(RECORDS_TABLE)
+    .select("*")
+    .eq("id", id)
+    .eq("owner_id", scope.user.id)
+    .maybeSingle();
+  if (error) console.error("[records] full get failed:", error.message);
+  return data || null;
+}
+
+/** Next catalogue number per type (MU–0077 …) and the shelf locations already in use. */
+export async function getFormContext() {
+  const { data } = await listRecords(["id", "media_type", "is_wishlist", "created_at", "location"]);
+  const owned = data.filter((r) => !r.is_wishlist);
+  const next = {};
+  for (const [type, prefix] of [["music", "MU"], ["video", "VI"], ["game", "GA"]]) {
+    const n = owned.filter((r) => (r.media_type || "music") === type).length + 1;
+    next[type] = `${prefix}–${String(n).padStart(4, "0")}`;
+  }
+  const locations = [...new Set(data.map((r) => r.location).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  return { next, locations, rows: data };
+}

@@ -115,7 +115,7 @@ export default function Catalog({ initialRecords = [], initialControls = {} }) {
         {inCategory.length === 0 ? (
           <EmptyState>
             <p>{EMPTY_COPY[category]}</p>
-            <Link href="/admin" className="font-medium underline underline-offset-[5px]">
+            <Link href={`/admin/new?type=${category}`} className="font-medium underline underline-offset-[5px]">
               Add to catalogue
             </Link>
           </EmptyState>

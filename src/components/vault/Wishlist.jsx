@@ -9,7 +9,7 @@ export default function Wishlist({ items }) {
         <h2 id="wishlist-heading" className="text-[28px] font-extrabold tracking-[-0.03em]">
           Wishlist
         </h2>
-        <Link href="/admin" className="inline-flex min-h-11 items-center font-medium underline underline-offset-[5px]">
+        <Link href="/admin/new?type=game" className="inline-flex min-h-11 items-center font-medium underline underline-offset-[5px]">
           Add to wishlist
         </Link>
       </div>

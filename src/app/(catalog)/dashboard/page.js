@@ -3,8 +3,7 @@ import Image from "next/image";
 import MonthChart from "@/components/vault/dashboard/MonthChart";
 import { requireUser } from "@/lib/auth";
 import { listRecords } from "@/lib/records";
-import { dashboardStats, scope } from "@/lib/stats";
-import { TODO_FILTERS } from "@/lib/catalog";
+import { dashboardStats } from "@/lib/stats";
 import { CATEGORIES, mediaTypeOf } from "@/lib/media";
 import { normalizeCoverUrl } from "@/lib/covers";
 
@@ -65,7 +64,6 @@ export default async function DashboardPage({ searchParams }) {
 
   const { data: rows, error } = await listRecords(COLUMNS);
   const stats = dashboardStats(rows, { category, period, now });
-  const scoped = scope(rows, { category, period, now });
   const { kpis } = stats;
 
   const breakdown = ["music", "video", "game"]
@@ -95,15 +93,9 @@ export default async function DashboardPage({ searchParams }) {
     { label: "Wishlist", value: kpis.wishlist, note: wishlistNote },
   ];
 
-  // Needs attention → catalogue pre-filtered with ?todo=. The catalogue shows one category at
-  // a time, so link to this category, or (for "All") the first category that has matches.
+  // Needs attention → Manage, pre-filtered to those items.
   const firstAttention = stats.needsAttention.findIndex((t) => t.n > 0);
-  const attentionHref = (id) => {
-    const test = TODO_FILTERS[id].test;
-    const c =
-      category !== "all" ? category : ["music", "video", "game"].find((t) => scoped.some((r) => mediaTypeOf(r) === t && test(r))) || "music";
-    return `/?${new URLSearchParams({ ...(c !== "music" ? { c } : {}), todo: id }).toString()}`;
-  };
+  const attentionHref = (id) => `/admin/manage?${new URLSearchParams({ view: "attention", todo: id })}`;
 
   const maxFormat = Math.max(1, ...stats.byFormat.map((f) => f.n));
   const topFormats = stats.byFormat.slice(0, 8);
@@ -337,11 +329,16 @@ export default async function DashboardPage({ searchParams }) {
         </div>
       </section>
 
-      <p className="mt-14 font-catalog text-[11px] text-muted">
-        <Link href="/dashboard/classic" className="underline underline-offset-4">
-          Classic dashboard
-        </Link>{" "}
-        (artist charts, spend and Spotify listening)
+      <p className="mt-14 flex flex-wrap gap-x-6 gap-y-2 font-catalog text-[11px] text-muted">
+        <a href="/api/export?format=csv&scope=all" className="underline underline-offset-4">
+          Download all data
+        </a>
+        <span>
+          <Link href="/dashboard/classic" className="underline underline-offset-4">
+            Classic dashboard
+          </Link>{" "}
+          (artist charts, spend and Spotify listening)
+        </span>
       </p>
     </main>
   );

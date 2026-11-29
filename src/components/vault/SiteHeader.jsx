@@ -34,7 +34,7 @@ export default function SiteHeader({ signedIn = false }) {
       </div>
       <div className="flex items-center gap-4 sm:gap-[18px]">
         <Link
-          href="/admin"
+          href="/admin/new"
           aria-label="Add to catalogue"
           className="inline-flex h-10 items-center bg-ink px-3.5 text-sm font-semibold text-paper hover:bg-signal sm:px-4"
         >

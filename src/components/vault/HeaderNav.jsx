@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 const LINKS = [
   { href: "/", label: "Catalogue", match: (p) => p === "/" || p.startsWith("/item/"), hideOnPhone: true },
   { href: "/dashboard", label: "Dashboard", match: (p) => p.startsWith("/dashboard") },
+  { href: "/admin/manage", label: "Manage", match: (p) => p.startsWith("/admin") },
 ];
 
 /** Primary nav; the current section is bold + underlined (aria-current="page"). */

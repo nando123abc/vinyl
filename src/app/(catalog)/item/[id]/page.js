@@ -217,7 +217,7 @@ export default async function ItemPage({ params }) {
                 <span className="sr-only"> (opens in a new tab)</span>
               </a>
             ))}
-            <Link href="/admin" className="inline-flex h-11 items-center px-[18px] font-semibold underline underline-offset-[5px]">
+            <Link href={`/admin/${r.id}/edit`} className="inline-flex h-11 items-center px-[18px] font-semibold underline underline-offset-[5px]">
               Edit
             </Link>
           </div>
