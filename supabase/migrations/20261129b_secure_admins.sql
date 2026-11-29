@@ -1,3 +1,6 @@
+-- SUPERSEDED by 20261130a_owner_policies.sql, which includes this admins lock-down.
+-- Kept for history; you do not need to run it.
+--
 -- SECURITY: lock down public.admins.
 --
 -- In backup.sql, public.admins has NO row-level security and `GRANT ALL ... TO anon`.
