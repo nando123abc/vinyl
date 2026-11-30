@@ -340,7 +340,7 @@ export default function ManageTable({ rows, numbers, initialParams, enabledTypes
 
       <p className="mt-6 font-catalog text-[11px] text-muted">
         Prefer the old form?{" "}
-        <Link href="/admin" className="underline underline-offset-4">
+        <Link href="/admin/classic" className="underline underline-offset-4">
           Classic admin
         </Link>
       </p>
