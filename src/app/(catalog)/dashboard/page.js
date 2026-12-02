@@ -171,7 +171,7 @@ export default async function DashboardPage({ searchParams }) {
               { id: "1m", label: "1 mo", title: "Last month" },
               { id: "3m", label: "3 mo", title: "Last 3 months" },
               { id: "6m", label: "6 mo", title: "Last 6 months" },
-              { id: "12m", label: "12 mo", title: "Last 12 months" },
+              { id: "12m", label: "1 yr", title: "Last 12 months" },
             ].map((p) => {
               const on = p.id === period;
               return (
