@@ -78,7 +78,7 @@ export function manageParamsToSearch(p) {
 
 const ts = (v) => (v ? new Date(v).getTime() : 0);
 
-/** Apply view + search + dropdowns + sort. `numbers` = catalogue numbers (id → "LI–0001"). */
+/** Apply view + search + dropdowns + sort. `numbers` = catalogue numbers (id → "AU–0001"). */
 export function filterManage(rows, p, numbers) {
   const q = p.q.trim().toLowerCase();
   const out = rows.filter((r) => {

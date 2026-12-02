@@ -4,10 +4,10 @@
 // Ids are what's stored in records.media_type (they predate these names and stay as they are).
 // `label` is the shelf name everywhere in the UI; `noun` is the thing itself ("About the record").
 export const CATEGORIES = [
-  { id: "music", label: "Listen", prefix: "LI", noun: "release", note: "Vinyl, CDs, cassettes" },
-  { id: "video", label: "Watch", prefix: "WA", noun: "title", note: "4K UHD, Blu-ray, DVD, VHS — films and TV" },
-  { id: "game", label: "Play", prefix: "PL", noun: "game", note: "Video games, board games, card games" },
-  { id: "print", label: "Read", prefix: "RE", noun: "book", note: "Books, comics, manga, magazines" },
+  { id: "music", label: "Audio", prefix: "AU", noun: "release", note: "Vinyl, CDs, cassettes" },
+  { id: "video", label: "Video", prefix: "VI", noun: "title", note: "4K UHD, Blu-ray, DVD, VHS — films and TV" },
+  { id: "game", label: "Games", prefix: "GA", noun: "game", note: "Video games, board games, card games" },
+  { id: "print", label: "Print", prefix: "PR", noun: "book", note: "Books, comics, manga, magazines" },
 ];
 export const TYPE_IDS = CATEGORIES.map((c) => c.id);
 export const typeLabel = (id) => CATEGORIES.find((c) => c.id === id)?.label || id;
@@ -175,7 +175,7 @@ export function cardMeta(r) {
 }
 
 /**
- * Catalogue numbers (LI–0001, WA–0001, PL–0001, RE–0001), derived in the UI rather than stored.
+ * Catalogue numbers (AU–0001, VI–0001, GA–0001, PR–0001), derived in the UI rather than stored.
  * Pass ALL items (not a filtered subset) so numbers stay stable while filtering.
  * Returns a Map of id → catalogue number.
  */

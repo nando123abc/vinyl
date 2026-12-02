@@ -309,7 +309,7 @@ export default function ItemForm({
       {/* 01 — What is it? */}
       {!editing ? (
         <section className="flex flex-wrap items-baseline gap-x-9 gap-y-3 border-t-2 border-ink pt-4 pb-6">
-          <span className={`${label} w-[150px]`}>01 — Something to…</span>
+          <span className={`${label} w-[150px]`}>01 — What is it?</span>
           <div role="tablist" aria-label="Media type" className="flex flex-wrap gap-5 md:gap-7">
             {TYPES.filter((t) => enabledTypes.includes(t.id) || t.id === type).map((t) => (
               <button

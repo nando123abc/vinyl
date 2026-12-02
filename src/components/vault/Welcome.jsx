@@ -176,20 +176,20 @@ function Shelf() {
           />
           <div className="absolute top-0 left-0 h-[200px] w-[200px] border border-ink bg-paper" />
         </div>
-        <ShelfMeta left="LI–0000" right="12″ · 33⅓" />
+        <ShelfMeta left="AU–0000" right="12″ · 33⅓" />
       </div>
       <div className="flex flex-col gap-2.5">
         <div className="flex h-[200px] items-end">
           <div className="h-[200px] w-[134px] border border-l-8 border-ink" />
         </div>
-        <ShelfMeta left="WA–0000" right="4K · BD · VHS" />
+        <ShelfMeta left="VI–0000" right="4K · BD · VHS" />
       </div>
       <div className="flex flex-col gap-2.5">
         <div className="flex h-[200px] items-end gap-[18px]">
           <div className="h-[172px] w-[136px] border border-t-[10px] border-ink" />
           <div className="h-[172px] w-[106px] border border-ink border-t-[10px] border-t-signal" />
         </div>
-        <ShelfMeta left="PL–0000" right="PS5 · Board" />
+        <ShelfMeta left="GA–0000" right="PS5 · Board" />
       </div>
       <div className="flex flex-col gap-2.5">
         <div className="flex h-[200px] items-end gap-1.5">
@@ -198,7 +198,7 @@ function Shelf() {
           <div className="h-[176px] w-[42px] border border-ink" />
           <div className="h-[150px] w-[120px] border border-ink" />
         </div>
-        <ShelfMeta left="RE–0000" right="Book · Comic · Mag" />
+        <ShelfMeta left="PR–0000" right="Book · Comic · Mag" />
       </div>
     </section>
   );

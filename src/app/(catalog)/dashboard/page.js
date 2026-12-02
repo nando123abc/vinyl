@@ -445,7 +445,7 @@ export default async function DashboardPage({ searchParams }) {
         {/* Games */}
         {showGames ? (
           <div className="flex flex-col gap-1">
-            <PanelTitle className="mb-1">Play</PanelTitle>
+            <PanelTitle className="mb-1">Games</PanelTitle>
             <dl className="grid grid-cols-3 gap-2 pt-1.5">
               {[
                 ["Unplayed", stats.games.unplayed, ""],

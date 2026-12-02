@@ -41,8 +41,8 @@ export function normalizeSort(raw) {
 
 export function normalizeCategory(raw) {
   const v = String(raw || "").toLowerCase();
-  // Shelf names and older spellings in links: ?c=listen, ?c=games, ?c=books …
-  const alias = { listen: "music", audio: "music", watch: "video", play: "game", games: "game", read: "print", books: "print" };
+  // Shelf names and other spellings in links: ?c=audio, ?c=games, ?c=books …
+  const alias = { audio: "music", listen: "music", watch: "video", games: "game", play: "game", books: "print", read: "print" };
   if (alias[v]) return alias[v];
   return CATEGORY_IDS.includes(v) ? v : "music";
 }

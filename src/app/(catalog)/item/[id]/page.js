@@ -141,7 +141,7 @@ function buildLinks(r, type) {
 function breadcrumbMiddle(r, type) {
   if (type === "music") return formatGroup(r);
   if (type === "video") return r.sub_type === "tv" ? "TV" : "Film";
-  if (type === "print") return r.format || "Read";
+  if (type === "print") return r.format || "Print";
   return r.platform || "Game";
 }
 

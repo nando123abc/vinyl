@@ -118,7 +118,7 @@ export const getRecord = cache(async (id) => {
   return { record: data || null };
 });
 
-/** Minimal rows to derive the current user's catalogue numbers (LI–0001 …). */
+/** Minimal rows to derive the current user's catalogue numbers (AU–0001 …). */
 export const getCatalogIndex = cache(async () => {
   const scope = await ownerScope();
   if (!scope) return [];
@@ -144,7 +144,7 @@ export async function getFullRecord(id) {
   return data || null;
 }
 
-/** Next catalogue number per type (LI–0077 …) and the shelf locations already in use. */
+/** Next catalogue number per type (AU–0077 …) and the shelf locations already in use. */
 export async function getFormContext() {
   const { data } = await listRecords(["id", "media_type", "is_wishlist", "created_at", "location"]);
   const owned = data.filter((r) => !r.is_wishlist);
