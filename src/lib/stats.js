@@ -12,15 +12,25 @@ export const addedAt = (r) => new Date(r.acquired_on || r.created_at);
 
 const qty = (r) => Math.max(1, Number(r.quantity) || 1);
 
+/** Dashboard periods, in the order the toggle shows them. */
+export const PERIODS = ["all", "year", "1m", "3m", "6m", "12m"];
+
+/** First moment a period covers, or null for all time. */
+export function periodStart(period, now = new Date()) {
+  if (period === "year") return new Date(now.getFullYear(), 0, 1);
+  // 12 months: this month plus the 11 before it (lines up with the month charts).
+  if (period === "12m") return new Date(now.getFullYear(), now.getMonth() - 11, 1);
+  // 1 / 3 / 6 months: rolling, from the start of the same day N months ago.
+  const n = { "1m": 1, "3m": 3, "6m": 6 }[period];
+  return n ? new Date(now.getFullYear(), now.getMonth() - n, now.getDate()) : null;
+}
+
 /**
  * Filter rows by category ("all" | "music" | "video" | "game" | "print") and period
- * ("all" | "year" | "12m"). Wishlist items are always excluded.
+ * (one of PERIODS). Wishlist items are always excluded.
  */
 export function scope(rows, { category = "all", period = "all", now = new Date() } = {}) {
-  const start =
-    period === "year" ? new Date(now.getFullYear(), 0, 1)
-    : period === "12m" ? new Date(now.getFullYear(), now.getMonth() - 11, 1)
-    : null;
+  const start = periodStart(period, now);
   return rows.filter(
     (r) =>
       !r.is_wishlist &&

@@ -4,7 +4,7 @@ import MonthChart from "@/components/vault/dashboard/MonthChart";
 import { requireUser } from "@/lib/auth";
 import { requireSetup } from "@/lib/profile";
 import { listRecords } from "@/lib/records";
-import { dashboardStats, scope } from "@/lib/stats";
+import { PERIODS, dashboardStats, scope } from "@/lib/stats";
 import { money, spendingStats } from "@/lib/spending";
 import { specialBreakdown } from "@/lib/copy";
 import { TODO_FILTERS } from "@/lib/catalog";
@@ -71,7 +71,7 @@ export default async function DashboardPage({ searchParams }) {
   const { enabled_types: chosen } = await requireSetup("/dashboard");
   const sp = await searchParams;
   const category = chosen.includes(sp?.c) ? sp.c : "all";
-  const period = ["year", "12m"].includes(sp?.period) ? sp.period : "all";
+  const period = PERIODS.includes(sp?.period) ? sp.period : "all";
   const now = new Date();
   const year = now.getFullYear();
 
@@ -164,11 +164,14 @@ export default async function DashboardPage({ searchParams }) {
               );
             })}
           </nav>
-          <nav aria-label="Period" className="flex border border-ink">
+          <nav aria-label="Period" className="flex max-w-full overflow-x-auto border border-ink">
             {[
               { id: "all", label: "All time" },
               { id: "year", label: String(year) },
-              { id: "12m", label: "12 months" },
+              { id: "1m", label: "1 mo", title: "Last month" },
+              { id: "3m", label: "3 mo", title: "Last 3 months" },
+              { id: "6m", label: "6 mo", title: "Last 6 months" },
+              { id: "12m", label: "12 mo", title: "Last 12 months" },
             ].map((p) => {
               const on = p.id === period;
               return (
@@ -176,7 +179,9 @@ export default async function DashboardPage({ searchParams }) {
                   key={p.id}
                   href={dashHref(category, p.id)}
                   aria-current={on ? "true" : undefined}
-                  className={`inline-flex h-11 items-center px-3 font-catalog text-xs font-medium md:h-8 ${
+                  aria-label={p.title}
+                  title={p.title}
+                  className={`inline-flex h-11 shrink-0 items-center px-3 font-catalog text-xs font-medium whitespace-nowrap md:h-8 ${
                     on ? "bg-ink text-paper hover:text-paper" : "text-ink hover:bg-ink/5"
                   }`}
                 >
