@@ -1,6 +1,6 @@
 // Filtering / sorting for /admin/manage. Pure: used by the table (client) and by the
 // "current view" CSV export (server), so both apply exactly the same rules.
-import { displayCreator, displayTitle, mediaTypeOf } from "@/lib/media";
+import { displayCreator, displayTitle, formatParts, mediaTypeOf } from "@/lib/media";
 import { TODO_FILTERS } from "@/lib/catalog";
 import { isSpecial } from "@/lib/copy";
 import { unitPrice } from "@/lib/spending";
@@ -29,6 +29,9 @@ export const PAGE_SIZE = 25;
 /** "Format" column/filter value: platform for games, stored format otherwise. */
 export const formatOf = (r) => (mediaTypeOf(r) === "game" ? r.platform : r.format) || "";
 
+/** Every format an item counts under: a video combo pack ("4K UHD + Blu-ray") has several. */
+export const formatsOf = (r) => (mediaTypeOf(r) === "video" ? formatParts(r.format) : [formatOf(r)].filter(Boolean));
+
 const needsAttention = (r) => Object.values(TODO_FILTERS).some((t) => t.test(r));
 
 function inView(r, view, todo) {
@@ -54,6 +57,7 @@ export function readManageParams(sp) {
     q: String(get("q")).slice(0, 120),
     format: get("format"),
     location: get("location"),
+    label: get("label"),
     condition: get("condition"),
     sort: SORTS.some((s) => s.id === get("sort")) ? get("sort") : "updated",
     page: Math.max(1, Number.parseInt(get("page"), 10) || 1),
@@ -67,6 +71,7 @@ export function manageParamsToSearch(p) {
   if (p.q) s.set("q", p.q);
   if (p.format) s.set("format", p.format);
   if (p.location) s.set("location", p.location);
+  if (p.label) s.set("label", p.label);
   if (p.condition) s.set("condition", p.condition);
   if (p.sort !== "updated") s.set("sort", p.sort);
   if (p.page > 1) s.set("page", String(p.page));
@@ -81,12 +86,13 @@ export function filterManage(rows, p, numbers) {
   const out = rows.filter((r) => {
     if (!inView(r, p.view, p.todo)) return false;
     if (q) {
-      const hay = [displayTitle(r), displayCreator(r), numbers?.get(r.id), numbers?.get(r.id)?.replace("–", "-")]
+      const hay = [displayTitle(r), displayCreator(r), r.label, r.spine_number, numbers?.get(r.id), numbers?.get(r.id)?.replace("–", "-")]
         .join(" ")
         .toLowerCase();
       if (!hay.includes(q)) return false;
     }
-    if (p.format && formatOf(r) !== p.format) return false;
+    if (p.format && !formatsOf(r).includes(p.format)) return false;
+    if (p.label && (p.label === NOT_SET ? !!r.label : r.label !== p.label)) return false;
     if (p.location && (p.location === NOT_SET ? !!r.location : r.location !== p.location)) return false;
     if (p.condition && (p.condition === NOT_SET ? !!r.condition : r.condition !== p.condition)) return false;
     return true;
@@ -106,8 +112,8 @@ export function filterManage(rows, p, numbers) {
   }
 }
 
-/** Distinct values for a dropdown (within the current view), A–Z. */
+/** Distinct values for a dropdown (within the current view), A–Z. The getter may return an array. */
 export function distinctValues(rows, getter) {
   const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
-  return [...new Set(rows.map(getter).filter(Boolean))].sort(collator.compare);
+  return [...new Set(rows.flatMap((r) => getter(r)).filter(Boolean))].sort(collator.compare);
 }

@@ -31,7 +31,7 @@ export default function MediaCard({ item, catNo, eager = false, anchorId }) {
 
       <div className="flex justify-between gap-3 border-t border-rule pt-2 font-catalog text-[11px] text-muted">
         <span className="shrink-0">{catNo}</span>
-        <span className={`truncate ${type === "video" && item.format === "4K UHD" ? "text-signal" : ""}`}>
+        <span className={`truncate ${type === "video" && /\b4K UHD\b/.test(item.format || "") ? "text-signal" : ""}`}>
           {cardMeta(item)}
         </span>
       </div>

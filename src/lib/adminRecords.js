@@ -48,6 +48,8 @@ export function emptyForm(type) {
     region: "",
     disc_count: "",
     seasons: "",
+    label: "",
+    spine_number: "",
     // games
     platform: "",
     play_status: type === "game" ? "unplayed" : "",
@@ -195,6 +197,8 @@ export function buildPayload(f) {
       region: text(f.region),
       disc_count: int(f.disc_count),
       seasons: subType === "tv" ? text(f.seasons) : null,
+      label: text(f.label),
+      spine_number: text(f.spine_number)?.replace(/^#\s*/, "") ?? null,
     };
   }
 

@@ -50,6 +50,9 @@ export const LIST_COLUMNS = [
   // for the "No price recorded" filter
   "price_paid",
   "cost_cents",
+  // From 20261202_video_label.sql: "CC #1234" / "GKIDS" tags on cards, label search
+  "label",
+  "spine_number",
 ];
 
 export const DETAIL_COLUMNS = [

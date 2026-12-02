@@ -18,6 +18,7 @@ import {
   distinctValues,
   filterManage,
   formatOf,
+  formatsOf,
   manageParamsToSearch,
   viewCounts,
 } from "@/lib/manage";
@@ -46,7 +47,7 @@ export default function ManageTable({ rows, numbers, initialParams, enabledTypes
 
   const counts = useMemo(() => viewCounts(rows), [rows]);
   const inViewOnly = useMemo(
-    () => filterManage(rows, { ...params, q: "", format: "", location: "", condition: "" }, numberMap),
+    () => filterManage(rows, { ...params, q: "", format: "", location: "", label: "", condition: "" }, numberMap),
     [rows, params, numberMap]
   );
   const filtered = useMemo(() => filterManage(rows, params, numberMap), [rows, params, numberMap]);
@@ -54,7 +55,8 @@ export default function ManageTable({ rows, numbers, initialParams, enabledTypes
   const page = Math.min(params.page, pages);
   const pageRows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  const formats = distinctValues(inViewOnly, formatOf);
+  const formats = distinctValues(inViewOnly, formatsOf);
+  const labels = distinctValues(inViewOnly, (r) => r.label);
   const locations = distinctValues(inViewOnly, (r) => r.location);
   const conditions = distinctValues(inViewOnly, (r) => r.condition);
 
@@ -176,6 +178,14 @@ export default function ManageTable({ rows, numbers, initialParams, enabledTypes
           onChange={(loc) => update({ location: loc })}
           options={[{ value: "", label: "Any" }, { value: NOT_SET, label: "Not set" }, ...locations.map((l) => ({ value: l, label: l }))]}
         />
+        {labels.length || params.label ? (
+          <MonoSelect
+            label="Label"
+            value={params.label}
+            onChange={(l) => update({ label: l })}
+            options={[{ value: "", label: "Any" }, { value: NOT_SET, label: "Not set" }, ...labels.map((l) => ({ value: l, label: l }))]}
+          />
+        ) : null}
         <MonoSelect
           label="Condition"
           value={params.condition}
@@ -381,7 +391,10 @@ function Row({ r, number, checked, onToggle, onDuplicate, onWishlist, onDelete }
           </span>
         </div>
       </td>
-      <td className="p-2 text-sm">{[formatOf(r), r.edition].filter(Boolean).join(" · ") || "—"}</td>
+      <td className="p-2 text-sm">
+        {[formatOf(r), r.edition].filter(Boolean).join(" · ") || "—"}
+        {r.label ? <span className="block text-[13px] text-[#4a463f]">{[r.label, r.spine_number ? `#${r.spine_number}` : null].filter(Boolean).join(" ")}</span> : null}
+      </td>
       <td className={`p-2 text-sm ${r.location ? "" : "text-signal"}`}>{r.location || "Not set"}</td>
       <td className="p-2 text-sm">{cond || "—"}</td>
       <td className={`p-2 text-right font-catalog text-xs whitespace-nowrap ${price == null && !r.is_wishlist ? "text-muted" : ""}`}>

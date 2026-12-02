@@ -27,6 +27,64 @@ export function musicFormatGroup(format) {
   return "Vinyl";
 }
 
+// Video combo packs are stored in one `format` value, e.g. "4K UHD + Blu-ray + Digital".
+// These are the parts the Add form offers, in the order they're written.
+export const VIDEO_FORMATS = ["4K UHD", "Blu-ray", "3D Blu-ray", "DVD", "Digital"];
+const FORMAT_JOIN = " + ";
+
+/** "4K UHD + Blu-ray" → ["4K UHD", "Blu-ray"]. */
+export function formatParts(format) {
+  return String(format || "")
+    .split("+")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/** ["Digital", "4K UHD"] → "4K UHD + Digital" (known parts in VIDEO_FORMATS order, others after). */
+export function joinFormats(parts) {
+  const rank = (p) => {
+    const i = VIDEO_FORMATS.indexOf(p);
+    return i === -1 ? VIDEO_FORMATS.length : i;
+  };
+  return [...new Set(parts.filter(Boolean))].sort((a, b) => rank(a) - rank(b)).join(FORMAT_JOIN);
+}
+
+/** Does this item include a format? (A "4K UHD + Blu-ray" combo has both.) */
+export function hasFormat(r, format) {
+  const f = String(format || "").trim().toLowerCase();
+  if (!f) return true;
+  if (mediaTypeOf(r) === "music") return musicFormatGroup(r?.format).toLowerCase() === f;
+  return formatParts(r?.format).some((p) => p.toLowerCase() === f);
+}
+
+// Labels / distributors offered for video (free text is fine too).
+export const VIDEO_LABELS = [
+  "Criterion Collection",
+  "GKIDS",
+  "Arrow Video",
+  "A24",
+  "Shout! Factory",
+  "Kino Lorber",
+  "Vinegar Syndrome",
+  "Eureka",
+  "Severin Films",
+  "Second Sight",
+  "88 Films",
+  "Umbrella Entertainment",
+  "StudioCanal",
+  "Crunchyroll",
+  "Discotek Media",
+];
+
+/** Short card tag for a label, e.g. Criterion + spine 1234 → "CC #1234". */
+export function labelTag(r) {
+  const label = String(r?.label || "").trim();
+  if (!label) return null;
+  const spine = String(r?.spine_number || "").trim();
+  const short = /^criterion/i.test(label) ? "CC" : label.replace(/\s+(collection|video|entertainment|films|media)$/i, "").toUpperCase();
+  return spine ? `${short} #${spine}` : short;
+}
+
 /** Format group for any item: music is grouped, video/game formats are stored as-is. */
 export function formatGroup(r) {
   return mediaTypeOf(r) === "music" ? musicFormatGroup(r?.format) : r?.format || "";

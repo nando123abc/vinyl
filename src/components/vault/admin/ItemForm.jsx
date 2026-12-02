@@ -10,6 +10,10 @@ import { emptyForm, mapIgdbPlatforms } from "@/lib/adminRecords";
 import { CONDITION_PRESETS, RELEASE_TYPES, VARIANTS, isUnclassifiedSpecial, suggestFromText, variantLabel } from "@/lib/copy";
 import {
   FORMATS,
+  VIDEO_FORMATS,
+  VIDEO_LABELS,
+  formatParts,
+  joinFormats,
   GRADES,
   PLATFORMS,
   PLAY_STATUSES,
@@ -217,7 +221,7 @@ export default function ItemForm({
     if (res.ok) {
       if (next === "another") {
         setNotice({ text: `Saved “${displayTitle(form)}”. Add the next one.`, href: `/item/${res.id}` });
-        // Keep what's usually the same across a batch: shelf, format/platform, date, shop.
+        // Keep what's usually the same across a batch: shelf, format/platform, date, shop, label.
         setForm({
           ...emptyForm(type),
           location: form.location,
@@ -225,6 +229,7 @@ export default function ItemForm({
           platform: form.platform,
           acquired_on: form.acquired_on,
           purchased_from: form.purchased_from,
+          label: form.label, // a run of Criterions / GKIDS releases
         });
         setPicked(null);
         setManual(false);
@@ -564,12 +569,17 @@ function FactInputs({ type, form, set, errors, onFindCover, coverStatus }) {
 
 function YourCopy({ type, form, set, errors, suggested, locations }) {
   const isGame = type === "game";
-  const options = isGame ? PLATFORMS : FORMATS[type];
+  // Video is multi-select: a combo pack is stored as "4K UHD + Blu-ray + Digital".
+  const multi = type === "video";
+  const parts = multi ? formatParts(form.format) : [];
+  const options = isGame ? PLATFORMS : multi ? [...VIDEO_FORMATS, ...parts.filter((p) => !VIDEO_FORMATS.includes(p))] : FORMATS[type];
   // Music formats are stored granularly ("LP", "7-inch single"); the control shows the group
   // and only overwrites the stored value when you pick a different group.
   const selected = isGame ? form.platform : type === "music" ? (form.format ? musicFormatGroup(form.format) : "") : form.format;
+  const isOn = (o) => (multi ? parts.includes(o) : selected === o);
   const choose = (o) => {
     if (isGame) set({ platform: o });
+    else if (multi) set({ format: joinFormats(parts.includes(o) ? parts.filter((p) => p !== o) : [...parts, o]) });
     else if (type === "music" && form.format && musicFormatGroup(form.format) === o) return;
     else set({ format: o });
   };
@@ -581,11 +591,11 @@ function YourCopy({ type, form, set, errors, suggested, locations }) {
 
       <div className="flex flex-col gap-2">
         <span id="fmt-label" className={label}>
-          {isGame ? "Platform *" : "Format *"}
+          {isGame ? "Platform *" : multi ? "Format * · pick every disc in the case" : "Format *"}
           {type === "music" && form.format && !FORMATS.music.includes(form.format) ? ` · stored as “${form.format}”` : ""}
         </span>
         <div
-          role="radiogroup"
+          role={multi ? "group" : "radiogroup"}
           aria-labelledby="fmt-label"
           aria-invalid={!!errors[errKey]}
           id={`f-${errKey}`}
@@ -593,13 +603,14 @@ function YourCopy({ type, form, set, errors, suggested, locations }) {
           className={`flex flex-wrap self-start pt-px pl-px ${errors[errKey] ? "outline outline-1 outline-signal" : ""}`}
         >
           {options.map((o) => {
-            const on = selected === o;
+            const on = isOn(o);
             return (
               <button
                 key={o}
                 type="button"
-                role="radio"
-                aria-checked={on}
+                role={multi ? undefined : "radio"}
+                aria-checked={multi ? undefined : on}
+                aria-pressed={multi ? on : undefined}
                 onClick={() => choose(o)}
                 className={`-mt-px -ml-px h-11 border border-ink px-4 text-sm font-semibold md:h-10 ${
                   on ? "bg-ink text-paper" : "hover:bg-ink/5"
@@ -610,6 +621,9 @@ function YourCopy({ type, form, set, errors, suggested, locations }) {
             );
           })}
         </div>
+        {multi && parts.length > 1 ? (
+          <span className="font-catalog text-[11px] text-muted">Saved as “{form.format}”</span>
+        ) : null}
         {isGame && suggested.length > 1 ? (
           <span className="font-catalog text-[11px] text-muted">Released on: {suggested.join(", ")}</span>
         ) : null}
@@ -631,7 +645,9 @@ function YourCopy({ type, form, set, errors, suggested, locations }) {
           </>
         ) : type === "video" ? (
           <>
-            <Field name="edition" label="Edition" form={form} set={set} errors={errors} placeholder="Steelbook, Criterion…" />
+            <LabelField form={form} set={set} errors={errors} />
+            <Field name="spine_number" label="Spine no." form={form} set={set} errors={errors} inputMode="numeric" placeholder={/criterion/i.test(form.label) ? "e.g. 1234" : "If the label numbers its releases"} />
+            <Field name="edition" label="Edition" form={form} set={set} errors={errors} placeholder="Steelbook, 4K restoration…" />
             <Field name="disc_count" label="Discs" form={form} set={set} errors={errors} inputMode="numeric" />
             <Field name="hdr" label="HDR" form={form} set={set} errors={errors} placeholder="Dolby Vision, HDR10" />
             <Field name="audio" label="Audio" form={form} set={set} errors={errors} placeholder="Dolby Atmos" />
@@ -884,6 +900,27 @@ function FieldError({ name, errors }) {
     <span id={`f-${name}-err`} className="text-[13px] text-signal">
       {err}
     </span>
+  );
+}
+
+function LabelField({ form, set, errors }) {
+  return (
+    <div className="flex flex-col">
+      <Field
+        name="label"
+        label="Label / distributor"
+        form={form}
+        set={set}
+        errors={errors}
+        placeholder="Criterion Collection, GKIDS, Arrow…"
+        list="f-label-list"
+      />
+      <datalist id="f-label-list">
+        {VIDEO_LABELS.map((l) => (
+          <option key={l} value={l} />
+        ))}
+      </datalist>
+    </div>
   );
 }
 

@@ -63,6 +63,7 @@ function buildFacts(r, type, release) {
       ["HDR", r.hdr],
       ["Audio", r.audio],
       ["Region", r.region],
+      ["Label", r.label ? [r.label, r.spine_number ? `spine #${r.spine_number}` : null].filter(Boolean).join(" · ") : null],
       ["Edition", r.edition],
       ["Location", r.location],
       ["Condition", r.condition],
@@ -207,7 +208,7 @@ export default async function ItemPage({ params }) {
                 <dt className="font-catalog text-xs text-muted">{f.k}</dt>
                 <dd
                   className={`text-right font-semibold ${
-                    (f.k === "Format" && f.v === "4K UHD") || (f.k === "Release" && /unofficial|reproduction/i.test(f.v)) ? "text-signal" : ""
+                    (f.k === "Format" && /\b4K UHD\b/.test(f.v)) || (f.k === "Release" && /unofficial|reproduction/i.test(f.v)) ? "text-signal" : ""
                   }`}
                 >
                   {f.v}

@@ -38,6 +38,8 @@ const COLUMNS = [
   "price_paid",
   "cost_cents",
   "purchased_from",
+  "label",
+  "spine_number",
 ];
 
 export default async function ManagePage({ searchParams }) {

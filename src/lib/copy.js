@@ -1,5 +1,6 @@
 // What makes a physical copy special: release type + copy-detail chips ("variants").
 // Pure: safe on server and client.
+import { labelTag } from "@/lib/media";
 
 export const RELEASE_TYPES = [
   { id: "official", label: "Official" },
@@ -58,6 +59,8 @@ export const isUnclassifiedSpecial = (r) => !!r?.is_special && variantsOf(r).len
  */
 export function copyTags(r, max = 3) {
   const tags = [];
+  const lt = labelTag(r); // "CC #1234", "GKIDS"
+  if (lt) tags.push({ text: lt });
   const rt = RELEASE_TYPES.find((t) => t.id === releaseTypeOf(r));
   if (rt?.tag) tags.push({ text: rt.tag, warn: rt.id === "unofficial" || rt.id === "reproduction" });
   const vs = variantsOf(r);
@@ -68,7 +71,7 @@ export function copyTags(r, max = 3) {
     else if (v === "numbered" && num) tags.push({ text: `NO. ${num}` });
     else tags.push({ text: variantTag(v) });
   }
-  if (!tags.length && r?.is_special) tags.push({ text: "SPECIAL" });
+  if (tags.length === (lt ? 1 : 0) && r?.is_special) tags.push({ text: "SPECIAL" });
   return tags.slice(0, max);
 }
 

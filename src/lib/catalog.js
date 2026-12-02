@@ -8,6 +8,8 @@ import {
   alphaKey,
   displayTitle,
   formatGroup,
+  formatParts,
+  hasFormat,
   mediaTypeOf,
 } from "@/lib/media";
 import { isSpecial, isUnclassifiedSpecial } from "@/lib/copy";
@@ -92,7 +94,7 @@ const lower = (v) => String(v ?? "").trim().toLowerCase();
 export function matchesFormat(r, format) {
   const f = lower(format);
   if (!f) return true;
-  return lower(formatGroup(r)) === f || lower(r.format) === f;
+  return hasFormat(r, f) || lower(formatGroup(r)) === f || lower(r.format) === f;
 }
 
 export const playStatusOf = (r) => r?.play_status || "unplayed";
@@ -116,6 +118,8 @@ export function filterItems(items, c, catNumbers) {
         r.format,
         r.platform,
         r.genre,
+        r.label,
+        r.spine_number,
         catNumbers?.get(r.id),
         catNumbers?.get(r.id)?.replace("–", "-"),
       ]
@@ -182,7 +186,7 @@ export function categoryStats(category, owned, wishlist) {
     return [
       { label: "Films", value: owned.filter((r) => r.sub_type !== "tv").length },
       { label: "TV series", value: owned.filter((r) => r.sub_type === "tv").length },
-      { label: "4K UHD", value: owned.filter((r) => r.format === "4K UHD").length },
+      { label: "4K UHD", value: owned.filter((r) => hasFormat(r, "4K UHD")).length },
     ];
   }
   return [
@@ -196,8 +200,9 @@ export function categoryStats(category, owned, wishlist) {
 export function formatOptions(category, owned) {
   const counts = new Map();
   for (const r of owned) {
-    const g = category === "music" ? formatGroup(r) : r.format || "";
-    if (g) counts.set(g, (counts.get(g) || 0) + 1);
+    // A combo pack counts under each disc it includes (a digital code isn't a shelf format).
+    const parts = category === "music" ? [formatGroup(r)] : formatParts(r.format).filter((p) => p !== "Digital");
+    for (const g of parts) if (g) counts.set(g, (counts.get(g) || 0) + 1);
   }
   const known = FORMATS[category] || [];
   // Music: Vinyl and CD always show; Cassette only once there is one.
