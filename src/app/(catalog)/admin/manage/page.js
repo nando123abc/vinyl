@@ -40,6 +40,8 @@ const COLUMNS = [
   "purchased_from",
   "label",
   "spine_number",
+  "isbn",
+  "issue",
 ];
 
 export default async function ManagePage({ searchParams }) {

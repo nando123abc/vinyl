@@ -10,6 +10,7 @@ import {
   formatGroup,
   formatParts,
   hasFormat,
+  isTabletop,
   mediaTypeOf,
 } from "@/lib/media";
 import { isSpecial, isUnclassifiedSpecial } from "@/lib/copy";
@@ -40,7 +41,9 @@ export function normalizeSort(raw) {
 
 export function normalizeCategory(raw) {
   const v = String(raw || "").toLowerCase();
-  if (v === "games") return "game";
+  // Shelf names and older spellings in links: ?c=listen, ?c=games, ?c=books …
+  const alias = { listen: "music", audio: "music", watch: "video", play: "game", games: "game", read: "print", books: "print" };
+  if (alias[v]) return alias[v];
   return CATEGORY_IDS.includes(v) ? v : "music";
 }
 
@@ -120,6 +123,8 @@ export function filterItems(items, c, catNumbers) {
         r.genre,
         r.label,
         r.spine_number,
+        r.isbn,
+        r.issue,
         catNumbers?.get(r.id),
         catNumbers?.get(r.id)?.replace("–", "-"),
       ]
@@ -189,10 +194,21 @@ export function categoryStats(category, owned, wishlist) {
       { label: "4K UHD", value: owned.filter((r) => hasFormat(r, "4K UHD")).length },
     ];
   }
+  if (category === "print") {
+    const comics = (r) => ["Comic", "Graphic novel", "Manga"].includes(r.format);
+    return [
+      { label: "Books", value: owned.filter((r) => !comics(r) && r.format !== "Magazine").length },
+      { label: "Comics & manga", value: owned.filter(comics).length },
+      { label: "Magazines", value: owned.filter((r) => r.format === "Magazine").length },
+    ];
+  }
+  // Play: video games and tabletop side by side (wishlist count is below the grid).
+  void wishlist;
+  const tabletop = owned.filter(isTabletop).length;
   return [
-    { label: "Games", value: owned.length },
-    { label: "Finished", value: owned.filter((r) => playStatusOf(r) === "finished").length },
-    { label: "Wishlist", value: wishlist.length },
+    { label: "Video games", value: owned.length - tabletop },
+    { label: "Tabletop", value: tabletop },
+    { label: "Finished", value: owned.filter((r) => !isTabletop(r) && playStatusOf(r) === "finished").length },
   ];
 }
 
@@ -206,7 +222,8 @@ export function formatOptions(category, owned) {
   }
   const known = FORMATS[category] || [];
   // Music: Vinyl and CD always show; Cassette only once there is one.
-  const always = category === "music" ? ["Vinyl", "CD"] : known;
+  // Video: VHS only once there is one. Read: only formats you actually have.
+  const always = category === "music" ? ["Vinyl", "CD"] : category === "video" ? ["4K UHD", "Blu-ray", "DVD"] : category === "print" ? [] : known;
   const ordered = [
     ...known.filter((f) => always.includes(f) || counts.has(f)),
     ...[...counts.keys()].filter((f) => !known.includes(f)).sort(collator.compare),

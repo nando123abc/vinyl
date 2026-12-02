@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import CoverArt from "@/components/vault/CoverArt";
 import { gameCaseOf } from "@/lib/covers";
 import { StatusChip } from "@/components/vault/MediaCard";
-import { CATEGORIES, PLAY_STATUSES, catalogNumbers, displayCreator, displayTitle, formatGroup, mediaTypeOf } from "@/lib/media";
+import { CATEGORIES, PLAY_STATUSES, catalogNumbers, displayCreator, displayTitle, formatGroup, isTabletop, mediaTypeOf } from "@/lib/media";
 import { playStatusOf } from "@/lib/catalog";
 import { getCatalogIndex, getRecord } from "@/lib/records";
 import { requireUser } from "@/lib/auth";
@@ -70,11 +70,27 @@ function buildFacts(r, type, release) {
       ["Lent to", r.lent_to],
       ["Added", added, true],
     ];
+  } else if (type === "print") {
+    rows = [
+      ["Format", r.format, true],
+      ["Author", r.creator],
+      ["Year", r.year],
+      ["Publisher", r.label],
+      ["Issue / volume", r.issue],
+      ["ISBN", r.isbn],
+      ["Edition", r.edition],
+      ["Copies", Number(r.quantity) > 1 ? r.quantity : null],
+      ["Condition", r.condition],
+      ["Location", r.location],
+      ["Lent to", r.lent_to],
+      ["Added", added, true],
+    ];
   } else {
     rows = [
       ["Platform", r.platform, true],
       ["Status", PLAY_STATUSES.find((s) => s.id === playStatusOf(r))?.label, true],
-      ["Developer", r.creator],
+      [isTabletop(r) ? "Designer" : "Developer", r.creator],
+      ["Publisher", r.label],
       ["Year", r.year],
       ["Edition", r.edition || r.format],
       ["Condition", r.condition],
@@ -112,6 +128,9 @@ function buildLinks(r, type) {
   } else if (type === "video" && r.tmdb_id) {
     const kind = r.tmdb_type || (r.sub_type === "tv" ? "tv" : "movie");
     links.push({ label: "View on TMDB", href: `https://www.themoviedb.org/${kind}/${r.tmdb_id}` });
+  } else if (type === "print") {
+    if (r.openlibrary_id) links.push({ label: "View on Open Library", href: `https://openlibrary.org/works/${encodeURIComponent(r.openlibrary_id)}` });
+    else if (r.isbn) links.push({ label: "Find on Open Library", href: `https://openlibrary.org/isbn/${encodeURIComponent(r.isbn)}` });
   } else if (type === "game" && r.igdb_id) {
     // IGDB game pages are addressed by slug, which isn't stored; search by title instead.
     links.push({ label: "Find on IGDB", href: `https://www.igdb.com/search?type=1&q=${encodeURIComponent(displayTitle(r))}` });
@@ -122,6 +141,7 @@ function buildLinks(r, type) {
 function breadcrumbMiddle(r, type) {
   if (type === "music") return formatGroup(r);
   if (type === "video") return r.sub_type === "tv" ? "TV" : "Film";
+  if (type === "print") return r.format || "Read";
   return r.platform || "Game";
 }
 
@@ -293,7 +313,7 @@ function HeroCover({ item, type }) {
     );
   }
 
-  if (type === "video") {
+  if (type === "video" || type === "print") {
     return (
       <div className="w-full max-w-[320px] shrink-0 shadow-[4px_6px_18px_rgba(0,0,0,0.25)]">
         <CoverArt item={item} sizes="(min-width: 768px) 320px, 100vw" eager large />

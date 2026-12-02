@@ -13,7 +13,7 @@ export const addedAt = (r) => new Date(r.acquired_on || r.created_at);
 const qty = (r) => Math.max(1, Number(r.quantity) || 1);
 
 /**
- * Filter rows by category ("all" | "music" | "video" | "game") and period
+ * Filter rows by category ("all" | "music" | "video" | "game" | "print") and period
  * ("all" | "year" | "12m"). Wishlist items are always excluded.
  */
 export function scope(rows, { category = "all", period = "all", now = new Date() } = {}) {
@@ -94,6 +94,7 @@ export function dashboardStats(allRows, { category = "all", period = "all", now 
         music: sum(rows.filter((r) => mediaTypeOf(r) === "music")),
         video: sum(rows.filter((r) => mediaTypeOf(r) === "video")),
         game: sum(rows.filter((r) => mediaTypeOf(r) === "game")),
+        print: sum(rows.filter((r) => mediaTypeOf(r) === "print")),
       },
       addedThisYear,
       addedVsLastYear: addedThisYear - addedLastYearToDate,

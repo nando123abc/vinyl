@@ -30,12 +30,16 @@ const V = {
   sealed: { label: "Sealed", tag: "SEALED" },
   graded: { label: "Graded", tag: "GRADED" },
   "day-one": { label: "Day one", tag: "DAY 1" },
+  "first-edition": { label: "First edition", tag: "1ST ED" },
+  slipcase: { label: "Slipcase / deluxe", tag: "SLIPCASE" },
+  kickstarter: { label: "Kickstarter / backer", tag: "KS" },
 };
 
 export const VARIANTS = {
   music: ["signed", "limited", "numbered", "coloured-vinyl", "picture-disc", "first-pressing", "reissue", "deluxe", "box-set", "test-pressing"],
   video: ["steelbook", "limited", "collectors", "boutique", "slipcover", "box-set", "signed", "numbered"],
-  game: ["collectors", "limited-print", "steelbook", "signed", "variant-cover", "sealed", "graded", "day-one"],
+  game: ["collectors", "limited-print", "steelbook", "signed", "variant-cover", "sealed", "graded", "day-one", "kickstarter"],
+  print: ["signed", "first-edition", "limited", "numbered", "variant-cover", "slipcase", "graded", "sealed", "box-set"],
 };
 
 export const CONDITION_PRESETS = ["Sealed", "Mint", "Like new", "Good", "Fair"];
@@ -101,8 +105,11 @@ const KEYWORDS = [
   [/limited run|strictly limited|super rare games|special reserve/i, "limited-print"],
   [/variant cover|reversible cover/i, "variant-cover"],
   [/\bsealed/i, "sealed"],
-  [/\bgraded|\bwata\b|\bvga\b/i, "graded"],
+  [/\bgraded|\bwata\b|\bvga\b|\bcgc\b|\bcbcs\b/i, "graded"],
   [/day one|day 1/i, "day-one"],
+  [/first edition|1st edition|first printing|1st printing/i, "first-edition"],
+  [/slip ?case|deluxe edition/i, "slipcase"],
+  [/kickstarter|backer|gamefound/i, "kickstarter"],
 ];
 const RELEASE_KEYWORDS = [
   [/bootleg|unofficial/i, "unofficial"],

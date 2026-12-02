@@ -6,10 +6,11 @@ import { cardMeta, displayCreator, displayTitle, indexLetter } from "@/lib/media
 const GRID_CLASS = {
   music: "grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 md:gap-x-7 md:gap-y-10 lg:grid-cols-4",
   video: "grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:gap-x-6 md:gap-y-10 lg:grid-cols-5",
+  print: "grid-cols-2 items-end gap-x-4 gap-y-8 sm:grid-cols-3 md:gap-x-6 md:gap-y-10 lg:grid-cols-5",
   game: "grid-cols-2 items-end gap-x-5 gap-y-8 sm:grid-cols-3 md:gap-x-7 md:gap-y-10 lg:grid-cols-5",
 };
 
-const CREATOR_HEADING = { music: "Artist", video: "Director / Series", game: "Studio" };
+const CREATOR_HEADING = { music: "Artist", video: "Director / Series", game: "Studio / Publisher", print: "Author" };
 
 /** First item for each letter gets an anchor id so the A–Z bar can jump to it. */
 function letterAnchors(items, enabled) {

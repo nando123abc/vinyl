@@ -1,5 +1,5 @@
 // Spending analytics. Pure: call with the owner's rows (same scoping rules as stats.js).
-import { displayTitle, mediaTypeOf } from "@/lib/media";
+import { CATEGORIES, displayTitle, mediaTypeOf } from "@/lib/media";
 import { addedAt, scope } from "@/lib/stats";
 import { isSpecial } from "@/lib/copy";
 
@@ -62,7 +62,7 @@ export function spendingStats(allRows, { category = "all", period = "all", now =
   const thisYear = new Date(now.getFullYear(), 0, 1);
   const spentThisYear = owned.filter((r) => addedAt(r) >= thisYear).reduce((s, r) => s + (totalPaid(r) ?? 0), 0);
 
-  const CAT = { music: "Music", video: "Video", game: "Games" };
+  const CAT = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.label]));
   return {
     total: round2(total),
     average: copies ? round2(total / copies) : null,

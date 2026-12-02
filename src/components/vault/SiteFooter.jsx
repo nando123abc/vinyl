@@ -8,7 +8,7 @@ export default function SiteFooter({ compact = false }) {
     return (
       <footer className="mt-4 flex flex-wrap justify-between gap-3 border-t border-rule pt-4 font-catalog text-[11px] text-muted">
         <span>
-          Metadata from Discogs, MusicBrainz, TMDB and IGDB. This product uses the TMDB API but is not endorsed or
+          Metadata from Discogs, MusicBrainz, TMDB, IGDB and Open Library. This product uses the TMDB API but is not endorsed or
           certified by TMDB.
         </span>
         <span>© Vault</span>
@@ -34,7 +34,8 @@ export default function SiteFooter({ compact = false }) {
         </div>
         <p>
           Game data from{" "}
-          <a href="https://www.igdb.com" className="underline underline-offset-4">IGDB.com</a>, a Twitch service.
+          <a href="https://www.igdb.com" className="underline underline-offset-4">IGDB.com</a>, a Twitch service. Book data
+          from <a href="https://openlibrary.org" className="underline underline-offset-4">Open Library</a>.
         </p>
       </div>
     </footer>

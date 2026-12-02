@@ -7,7 +7,8 @@ import { isSpecial } from "@/lib/copy";
 const SEARCH_PLACEHOLDER = {
   music: "Search artist, album, catalogue no.",
   video: "Search title, director, series…",
-  game: "Search title, studio",
+  game: "Search title, studio, publisher",
+  print: "Search title, author, ISBN",
 };
 
 const SORT_LABELS = {
@@ -150,7 +151,7 @@ export default function FilterBar({ category, controls, items, onChange }) {
                   {legacyFormat}
                 </Filter>
               ) : null}
-              {category === "video" ? specialChip : null}
+              {category === "video" || category === "print" ? specialChip : null}
               {category === "music" ? (
                 <>
                   <Filter

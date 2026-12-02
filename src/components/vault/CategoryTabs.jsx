@@ -2,7 +2,7 @@
 import { useRef } from "react";
 import { CATEGORIES } from "@/lib/media";
 
-export default function CategoryTabs({ category, counts, stats, onSelect, panelId, enabledTypes = ["music", "video", "game"] }) {
+export default function CategoryTabs({ category, counts, stats, onSelect, panelId, enabledTypes = ["music", "video", "game", "print"] }) {
   const tabRefs = useRef({});
   const cats = CATEGORIES.filter((c) => enabledTypes.includes(c.id));
 

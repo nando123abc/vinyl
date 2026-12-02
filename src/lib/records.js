@@ -7,6 +7,7 @@ import { cache } from "react";
 import { RECORDS_TABLE } from "@/lib/db";
 import { createClient } from "@/utils/supabase/server";
 import { getUser } from "@/lib/auth";
+import { CATEGORIES } from "@/lib/media";
 
 // Columns the site has always read.
 export const LEGACY_COLUMNS = [
@@ -53,6 +54,9 @@ export const LIST_COLUMNS = [
   // From 20261202_video_label.sql: "CC #1234" / "GKIDS" tags on cards, label search
   "label",
   "spine_number",
+  // From 20261203_print_category.sql: issue on Read cards, ISBN search
+  "isbn",
+  "issue",
 ];
 
 export const DETAIL_COLUMNS = [
@@ -71,6 +75,7 @@ export const DETAIL_COLUMNS = [
   // From 20261201_copy_details_profiles.sql
   "discogs_id",
   "purchased_from",
+  "openlibrary_id",
 ];
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -113,7 +118,7 @@ export const getRecord = cache(async (id) => {
   return { record: data || null };
 });
 
-/** Minimal rows to derive the current user's catalogue numbers (MU–0001 …). */
+/** Minimal rows to derive the current user's catalogue numbers (LI–0001 …). */
 export const getCatalogIndex = cache(async () => {
   const scope = await ownerScope();
   if (!scope) return [];
@@ -139,14 +144,14 @@ export async function getFullRecord(id) {
   return data || null;
 }
 
-/** Next catalogue number per type (MU–0077 …) and the shelf locations already in use. */
+/** Next catalogue number per type (LI–0077 …) and the shelf locations already in use. */
 export async function getFormContext() {
   const { data } = await listRecords(["id", "media_type", "is_wishlist", "created_at", "location"]);
   const owned = data.filter((r) => !r.is_wishlist);
   const next = {};
-  for (const [type, prefix] of [["music", "MU"], ["video", "VI"], ["game", "GA"]]) {
-    const n = owned.filter((r) => (r.media_type || "music") === type).length + 1;
-    next[type] = `${prefix}–${String(n).padStart(4, "0")}`;
+  for (const { id, prefix } of CATEGORIES) {
+    const n = owned.filter((r) => (r.media_type || "music") === id).length + 1;
+    next[id] = `${prefix}–${String(n).padStart(4, "0")}`;
   }
   const locations = [...new Set(data.map((r) => r.location).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   return { next, locations, rows: data };

@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Image from "next/image";
-import { displayTitle, mediaTypeOf } from "@/lib/media";
+import { coverRatio, displayTitle, mediaTypeOf } from "@/lib/media";
 import { gameCaseOf, normalizeCoverUrl } from "@/lib/covers";
 
 // Muted sleeve colours for items without artwork, picked deterministically per item.
@@ -46,12 +46,16 @@ export default function CoverArt({ item, sizes, eager = false, large = false, fi
 
   const showImage = src && !broken;
   const gameCase = type === "game" ? gameCaseOf(item) : null;
-  const ratio = type === "music" ? "1 / 1" : type === "video" ? "2 / 3" : String(gameCase.ratio);
+  const ratio = coverRatio(item);
   const style = {
     aspectRatio: ratio,
     backgroundColor: showImage ? "#e8e3d8" : toneFor(item.id),
     ...(gameCase
-      ? { width: fillCase ? "100%" : gameCase.width, borderTop: `${large ? 20 : 14}px solid ${gameCase.band}` }
+      ? {
+          width: fillCase ? "100%" : gameCase.width,
+          // Console cases get a coloured platform band; board/card game boxes don't.
+          ...(gameCase.band ? { borderTop: `${large ? 20 : 14}px solid ${gameCase.band}` } : null),
+        }
       : null),
   };
 

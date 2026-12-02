@@ -17,6 +17,12 @@ const nextConfig = {
       { protocol: 'https', hostname: 'images.igdb.com', pathname: '/igdb/image/upload/**' },
       // Release images from Discogs
       { protocol: 'https', hostname: 'i.discogs.com' },
+      // Book covers from Open Library (redirects to Internet Archive servers)
+      { protocol: 'https', hostname: 'covers.openlibrary.org' },
+      { protocol: 'https', hostname: '**.archive.org' },
+      // Book covers from Open Library (redirects to Internet Archive servers)
+      { protocol: 'https', hostname: 'covers.openlibrary.org' },
+      { protocol: 'https', hostname: '**.archive.org' },
     ],
   },
 };

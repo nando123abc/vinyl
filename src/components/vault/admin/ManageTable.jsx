@@ -23,11 +23,11 @@ import {
   viewCounts,
 } from "@/lib/manage";
 
-const THUMB_W = { music: 44, video: 30, game: 35 };
+const THUMB_W = { music: 44, video: 30, game: 35, print: 30 };
 const shortDate = (v) =>
   v ? new Date(v).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : "—";
 
-export default function ManageTable({ rows, numbers, initialParams, enabledTypes = ["music", "video", "game"] }) {
+export default function ManageTable({ rows, numbers, initialParams, enabledTypes = ["music", "video", "game", "print"] }) {
   const router = useRouter();
   const [params, setParams] = useState(initialParams);
   const [selected, setSelected] = useState(() => new Set());
@@ -130,7 +130,7 @@ export default function ManageTable({ rows, numbers, initialParams, enabledTypes
       {/* Views + search */}
       <div className="flex flex-col gap-y-1 border-t border-b border-t-ink border-b-rule py-1.5 lg:flex-row lg:items-center lg:gap-x-5">
         <div className="-mx-4 flex items-center gap-5 overflow-x-auto px-4 lg:mx-0 lg:px-0">
-          {VIEWS.filter((v) => !["music", "video", "game"].includes(v.id) || (enabledTypes.length > 1 && enabledTypes.includes(v.id))).map((v) => (
+          {VIEWS.filter((v) => !["music", "video", "game", "print"].includes(v.id) || (enabledTypes.length > 1 && enabledTypes.includes(v.id))).map((v) => (
             <button
               key={v.id}
               type="button"

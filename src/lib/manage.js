@@ -1,15 +1,13 @@
 // Filtering / sorting for /admin/manage. Pure: used by the table (client) and by the
 // "current view" CSV export (server), so both apply exactly the same rules.
-import { displayCreator, displayTitle, formatParts, mediaTypeOf } from "@/lib/media";
+import { CATEGORIES, displayCreator, displayTitle, formatParts, mediaTypeOf } from "@/lib/media";
 import { TODO_FILTERS } from "@/lib/catalog";
 import { isSpecial } from "@/lib/copy";
 import { unitPrice } from "@/lib/spending";
 
 export const VIEWS = [
   { id: "all", label: "All" },
-  { id: "music", label: "Music" },
-  { id: "video", label: "Video" },
-  { id: "game", label: "Games" },
+  ...CATEGORIES.map((c) => ({ id: c.id, label: c.label })),
   { id: "wishlist", label: "Wishlist" },
   { id: "special", label: "Special copies" },
   { id: "attention", label: "Needs attention", warn: true },
@@ -80,13 +78,13 @@ export function manageParamsToSearch(p) {
 
 const ts = (v) => (v ? new Date(v).getTime() : 0);
 
-/** Apply view + search + dropdowns + sort. `numbers` = catalogue numbers (id → "MU–0001"). */
+/** Apply view + search + dropdowns + sort. `numbers` = catalogue numbers (id → "LI–0001"). */
 export function filterManage(rows, p, numbers) {
   const q = p.q.trim().toLowerCase();
   const out = rows.filter((r) => {
     if (!inView(r, p.view, p.todo)) return false;
     if (q) {
-      const hay = [displayTitle(r), displayCreator(r), r.label, r.spine_number, numbers?.get(r.id), numbers?.get(r.id)?.replace("–", "-")]
+      const hay = [displayTitle(r), displayCreator(r), r.label, r.spine_number, r.isbn, r.issue, numbers?.get(r.id), numbers?.get(r.id)?.replace("–", "-")]
         .join(" ")
         .toLowerCase();
       if (!hay.includes(q)) return false;

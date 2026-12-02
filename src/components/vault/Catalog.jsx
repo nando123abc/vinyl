@@ -20,12 +20,13 @@ import {
 const ALPHA_BAR_MIN = 24;
 
 const EMPTY_COPY = {
-  music: "No music catalogued yet.",
+  music: "No records, CDs or tapes catalogued yet.",
   video: "No films or TV series catalogued yet.",
   game: "No games catalogued yet.",
+  print: "No books, comics or magazines catalogued yet.",
 };
 
-export default function Catalog({ initialRecords = [], initialControls = {}, enabledTypes = ["music", "video", "game"] }) {
+export default function Catalog({ initialRecords = [], initialControls = {}, enabledTypes = ["music", "video", "game", "print"] }) {
   const [controls, setControls] = useState(() => ({
     c: "music",
     q: "",

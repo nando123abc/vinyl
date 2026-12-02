@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import SmartSearch from "./SmartSearch";
@@ -9,7 +9,12 @@ import { saveItem, deleteItems } from "@/app/admin-actions";
 import { emptyForm, mapIgdbPlatforms } from "@/lib/adminRecords";
 import { CONDITION_PRESETS, RELEASE_TYPES, VARIANTS, isUnclassifiedSpecial, suggestFromText, variantLabel } from "@/lib/copy";
 import {
+  CATEGORIES,
   FORMATS,
+  PRINT_FORMATS,
+  TABLETOP_PLATFORMS,
+  VIDEO_GAME_PLATFORMS,
+  isTabletop,
   VIDEO_FORMATS,
   VIDEO_LABELS,
   formatParts,
@@ -23,18 +28,18 @@ import {
   musicFormatGroup,
 } from "@/lib/media";
 
-const TYPES = [
-  { id: "music", label: "Music" },
-  { id: "video", label: "Video" },
-  { id: "game", label: "Game" },
-];
-const SOURCE = { music: "MusicBrainz", video: "TMDB", game: "IGDB" };
-const NOUN = { music: "release", video: "title", game: "game" };
+const TYPES = CATEGORIES.map(({ id, label }) => ({ id, label }));
+const SOURCE = { music: "MusicBrainz", video: "TMDB", game: "IGDB", print: "Open Library" };
+const NOUN = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.noun]));
 const FACT_FIELDS = {
   music: ["artist", "album", "year", "genre", "cover_url"],
   video: ["title", "creator", "year", "seasons", "cover_url"],
   game: ["title", "creator", "year", "cover_url"],
+  print: ["title", "creator", "year", "cover_url"],
 };
+// Publisher / label suggestions per type (free text is fine too).
+const PRINT_PUBLISHERS = ["Viz Media", "Image Comics", "Marvel", "DC", "Dark Horse", "Fantagraphics", "Drawn & Quarterly", "Kodansha", "Yen Press", "Penguin", "Folio Society"];
+const TABLETOP_PUBLISHERS = ["Asmodee", "Stonemaier Games", "Fantasy Flight Games", "Wizards of the Coast", "CMON", "Days of Wonder", "Z-Man Games", "Ravensburger"];
 
 const label = "font-catalog text-xs text-muted";
 const underlineInput =
@@ -51,7 +56,7 @@ export default function ItemForm({
   nextNumbers = {},
   itemNumber = "",
   locations = [],
-  enabledTypes = ["music", "video", "game"],
+  enabledTypes = ["music", "video", "game", "print"],
   musicSources = ["musicbrainz"],
 }) {
   const router = useRouter();
@@ -180,6 +185,23 @@ export default function ItemForm({
       return;
     }
 
+    if (type === "print") {
+      setPicked({ key: r.openlibrary_id || r.isbn });
+      setForm((f) => ({
+        ...f,
+        title: r.title || "",
+        creator: r.creator || "",
+        year: r.year ? String(r.year) : "",
+        cover_url: r.cover_url || "",
+        openlibrary_id: r.openlibrary_id || "",
+        isbn: r.isbn || f.isbn || "",
+        label: f.label || r.publisher || "",
+        format: f.format || r.format || "",
+      }));
+      setCoverStatus(r.cover_url ? "found" : "missing");
+      return;
+    }
+
     setPicked({ key: String(r.igdb_id) });
     const platforms = mapIgdbPlatforms(r.platforms);
     setSuggested(platforms);
@@ -287,7 +309,7 @@ export default function ItemForm({
       {/* 01 — What is it? */}
       {!editing ? (
         <section className="flex flex-wrap items-baseline gap-x-9 gap-y-3 border-t-2 border-ink pt-4 pb-6">
-          <span className={`${label} w-[150px]`}>01 — What is it?</span>
+          <span className={`${label} w-[150px]`}>01 — Something to…</span>
           <div role="tablist" aria-label="Media type" className="flex flex-wrap gap-5 md:gap-7">
             {TYPES.filter((t) => enabledTypes.includes(t.id) || t.id === type).map((t) => (
               <button
@@ -364,7 +386,7 @@ export default function ItemForm({
             <CoverArt key={form.cover_url || "none"} item={previewItem} sizes="200px" />
             <div className="flex justify-between gap-2 border-t border-rule pt-2 font-catalog text-[11px] text-muted">
               <span>{previewNo}</span>
-              <span className={`truncate ${type === "video" && form.format === "4K UHD" ? "text-signal" : ""}`}>
+              <span className={`truncate ${type === "video" && /\b4K UHD\b/.test(form.format || "") ? "text-signal" : ""}`}>
                 {cardMeta(previewItem)}
               </span>
             </div>
@@ -442,7 +464,7 @@ export default function ItemForm({
 }
 
 function hasExternalId(f) {
-  return !!(f && (f.musicbrainz_release_id || f.tmdb_id || f.igdb_id));
+  return !!(f && (f.musicbrainz_release_id || f.discogs_id || f.tmdb_id || f.igdb_id || f.openlibrary_id));
 }
 
 // ── Step 03 pieces ───────────────────────────────────────────────────────────────────
@@ -473,12 +495,21 @@ function FactRows({ type, form, label: recordLabel, coverStatus }) {
             ["Seasons", form.sub_type === "tv" ? form.seasons : ""],
             ["Poster", coverText],
           ]
-        : [
-            ["Title", form.title],
-            ["Developer", form.creator],
-            ["Year", form.year],
-            ["Cover", coverText],
-          ];
+        : type === "print"
+          ? [
+              ["Title", form.title],
+              ["Author", form.creator],
+              ["Year", form.year],
+              ["Publisher", form.label],
+              ["ISBN", form.isbn],
+              ["Cover", coverText],
+            ]
+          : [
+              ["Title", form.title],
+              ["Developer", form.creator],
+              ["Year", form.year],
+              ["Cover", coverText],
+            ];
   return (
     <dl>
       {rows
@@ -530,7 +561,13 @@ function FactInputs({ type, form, set, errors, onFindCover, coverStatus }) {
           ) : null}
           <Field
             name="creator"
-            label={type === "game" ? "Developer" : form.sub_type === "tv" ? "Showrunner" : "Director"}
+            label={
+              type === "print"
+                ? "Author / artist"
+                : type === "game"
+                  ? isTabletop(form) ? "Designer" : "Developer / designer"
+                  : form.sub_type === "tv" ? "Showrunner" : "Director"
+            }
             form={form}
             set={set}
             errors={errors}
@@ -572,7 +609,13 @@ function YourCopy({ type, form, set, errors, suggested, locations }) {
   // Video is multi-select: a combo pack is stored as "4K UHD + Blu-ray + Digital".
   const multi = type === "video";
   const parts = multi ? formatParts(form.format) : [];
-  const options = isGame ? PLATFORMS : multi ? [...VIDEO_FORMATS, ...parts.filter((p) => !VIDEO_FORMATS.includes(p))] : FORMATS[type];
+  const options = isGame
+    ? PLATFORMS
+    : multi
+      ? [...VIDEO_FORMATS, ...parts.filter((p) => !VIDEO_FORMATS.includes(p))]
+      : type === "print"
+        ? [...PRINT_FORMATS, ...(form.format && !PRINT_FORMATS.includes(form.format) ? [form.format] : [])]
+        : FORMATS[type];
   // Music formats are stored granularly ("LP", "7-inch single"); the control shows the group
   // and only overwrites the stored value when you pick a different group.
   const selected = isGame ? form.platform : type === "music" ? (form.format ? musicFormatGroup(form.format) : "") : form.format;
@@ -605,6 +648,9 @@ function YourCopy({ type, form, set, errors, suggested, locations }) {
           {options.map((o) => {
             const on = isOn(o);
             return (
+              <Fragment key={o}>
+              {/* Consoles on one row, tabletop on the next. */}
+              {isGame && o === TABLETOP_PLATFORMS[0] ? <span aria-hidden="true" className="basis-full" /> : null}
               <button
                 key={o}
                 type="button"
@@ -618,6 +664,7 @@ function YourCopy({ type, form, set, errors, suggested, locations }) {
               >
                 {o}
               </button>
+              </Fragment>
             );
           })}
         </div>
@@ -645,7 +692,7 @@ function YourCopy({ type, form, set, errors, suggested, locations }) {
           </>
         ) : type === "video" ? (
           <>
-            <LabelField form={form} set={set} errors={errors} />
+            <LabelField form={form} set={set} errors={errors} label="Label / distributor" placeholder="Criterion Collection, GKIDS, Arrow…" options={VIDEO_LABELS} />
             <Field name="spine_number" label="Spine no." form={form} set={set} errors={errors} inputMode="numeric" placeholder={/criterion/i.test(form.label) ? "e.g. 1234" : "If the label numbers its releases"} />
             <Field name="edition" label="Edition" form={form} set={set} errors={errors} placeholder="Steelbook, 4K restoration…" />
             <Field name="disc_count" label="Discs" form={form} set={set} errors={errors} inputMode="numeric" />
@@ -658,9 +705,25 @@ function YourCopy({ type, form, set, errors, suggested, locations }) {
             <Field name="price_paid" label="Price paid" form={form} set={set} errors={errors} inputMode="decimal" placeholder="$" />
             <Field name="purchased_from" label="Purchased from" form={form} set={set} errors={errors} placeholder="Shop, website, seller" />
           </>
+        ) : type === "print" ? (
+          <>
+            <LabelField form={form} set={set} errors={errors} label="Publisher" placeholder="Viz Media, Penguin, Image…" options={PRINT_PUBLISHERS} />
+            <Field name="issue" label="Issue / volume" form={form} set={set} errors={errors} placeholder="#12, Vol. 3" />
+            <Field name="isbn" label="ISBN" form={form} set={set} errors={errors} inputMode="numeric" placeholder="978…" />
+            <Field name="edition" label="Edition" form={form} set={set} errors={errors} placeholder="First edition, 2nd printing…" />
+            <Field name="quantity" label="Copies" form={form} set={set} errors={errors} inputMode="numeric" />
+            <ConditionField form={form} set={set} errors={errors} placeholder="Like new, Good, CGC 9.8…" />
+            <LocationField form={form} set={set} errors={errors} locations={locations} />
+            <Field name="acquired_on" label="Acquired on" type="date" form={form} set={set} errors={errors} />
+            <Field name="price_paid" label="Price paid" form={form} set={set} errors={errors} inputMode="decimal" placeholder="$" />
+            <Field name="purchased_from" label="Purchased from" form={form} set={set} errors={errors} placeholder="Shop, website, seller" />
+          </>
         ) : (
           <>
-            <Field name="edition" label="Edition" form={form} set={set} errors={errors} placeholder="Standard, Collector's…" />
+            {isTabletop(form) ? (
+              <LabelField form={form} set={set} errors={errors} label="Publisher" placeholder="Stonemaier, Asmodee…" options={TABLETOP_PUBLISHERS} />
+            ) : null}
+            <Field name="edition" label="Edition" form={form} set={set} errors={errors} placeholder={isTabletop(form) ? "Kickstarter, Deluxe, 2nd edition…" : "Standard, Collector's…"} />
             <SelectField
               name="play_status"
               label="Status"
@@ -684,7 +747,15 @@ function YourCopy({ type, form, set, errors, suggested, locations }) {
           rows={2}
           value={form.notes}
           onChange={(e) => set({ notes: e.target.value })}
-          placeholder={type === "music" ? "Signed, colour vinyl, where you found it…" : "Where you found it, what's in the case…"}
+          placeholder={
+            type === "music"
+              ? "Signed, colour vinyl, where you found it…"
+              : type === "print"
+                ? "Signed, dust jacket, where you found it…"
+                : isTabletop(form)
+                  ? "Sleeved, expansions included, missing pieces…"
+                  : "Where you found it, what's in the case…"
+          }
           className="resize-y border-0 border-b border-ink bg-transparent py-1.5 text-[15px] text-ink outline-none focus-visible:border-b-2"
         />
       </label>
@@ -903,20 +974,12 @@ function FieldError({ name, errors }) {
   );
 }
 
-function LabelField({ form, set, errors }) {
+function LabelField({ form, set, errors, label: text, placeholder, options }) {
   return (
     <div className="flex flex-col">
-      <Field
-        name="label"
-        label="Label / distributor"
-        form={form}
-        set={set}
-        errors={errors}
-        placeholder="Criterion Collection, GKIDS, Arrow…"
-        list="f-label-list"
-      />
+      <Field name="label" label={text} form={form} set={set} errors={errors} placeholder={placeholder} list="f-label-list" />
       <datalist id="f-label-list">
-        {VIDEO_LABELS.map((l) => (
+        {options.map((l) => (
           <option key={l} value={l} />
         ))}
       </datalist>

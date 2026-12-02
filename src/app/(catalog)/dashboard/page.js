@@ -47,7 +47,7 @@ const COLUMNS = [
 
 const CATS = [{ id: "all", label: "All" }, ...CATEGORIES.map((c) => ({ id: c.id, label: c.label }))];
 const PREFIX = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.prefix]));
-const CAT_LABEL = { music: "Music", video: "Video", game: "Games" };
+const CAT_LABEL = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.label]));
 // Hairline dividers for the KPI strip: 2×2 on phones, 4 across from md.
 const KPI_CELL = [
   "border-r border-b border-rule md:border-b-0",
@@ -102,7 +102,7 @@ export default async function DashboardPage({ searchParams }) {
     kpis.wishlist === 0
       ? "Nothing yet"
       : category !== "all" || wishlistTypes.length === 1
-        ? `All ${CAT_LABEL[category !== "all" ? category : wishlistTypes[0]].toLowerCase()}`
+        ? `All ${CAT_LABEL[category !== "all" ? category : wishlistTypes[0]]}`
         : wishlistTypes.map((t) => CAT_LABEL[t]).join(" · ");
   const diff = kpis.addedVsLastYear;
 
@@ -445,7 +445,7 @@ export default async function DashboardPage({ searchParams }) {
         {/* Games */}
         {showGames ? (
           <div className="flex flex-col gap-1">
-            <PanelTitle className="mb-1">Games</PanelTitle>
+            <PanelTitle className="mb-1">Play</PanelTitle>
             <dl className="grid grid-cols-3 gap-2 pt-1.5">
               {[
                 ["Unplayed", stats.games.unplayed, ""],
@@ -566,7 +566,7 @@ function SrTable({ caption, head, rows }) {
   );
 }
 
-const THUMB_H = { music: 28, video: 42, game: 36 };
+const THUMB_H = { music: 28, video: 42, game: 36, print: 42 };
 
 function Thumb({ src, type }) {
   const url = normalizeCoverUrl(src);

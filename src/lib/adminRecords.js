@@ -50,6 +50,10 @@ export function emptyForm(type) {
     seasons: "",
     label: "",
     spine_number: "",
+    // print
+    isbn: "",
+    issue: "",
+    openlibrary_id: "",
     // games
     platform: "",
     play_status: type === "game" ? "unplayed" : "",
@@ -118,6 +122,8 @@ export function validateForm(f) {
     if (!text(f.title)) e.title = "Title is required.";
     if (f.media_type === "video" && !text(f.format)) e.format = "Choose a format.";
     if (f.media_type === "game" && !text(f.platform)) e.platform = "Choose a platform.";
+    if (f.media_type === "print" && !text(f.format)) e.format = "Choose a format.";
+    if (f.media_type === "print" && text(f.isbn) && !/^[0-9Xx-]{10,17}$/.test(String(f.isbn).replace(/\s/g, ""))) e.isbn = "ISBNs are 10 or 13 digits.";
   }
   if (text(f.year) && (int(f.year) == null || int(f.year) < 1800 || int(f.year) > 2100)) e.year = "Enter a year like 1999.";
   if (text(f.quantity) && (int(f.quantity) == null || int(f.quantity) < 1)) e.quantity = "At least 1.";
@@ -202,9 +208,21 @@ export function buildPayload(f) {
     };
   }
 
+  if (type === "print") {
+    return {
+      ...common,
+      ...mirrored,
+      label: text(f.label), // publisher
+      isbn: text(f.isbn)?.replace(/[\s-]/g, "").toUpperCase() ?? null,
+      issue: text(f.issue),
+      openlibrary_id: text(f.openlibrary_id),
+    };
+  }
+
   return {
     ...common,
     ...mirrored,
+    label: text(f.label), // publisher (mostly for board and card games)
     platform: text(f.platform),
     play_status: ["unplayed", "playing", "finished"].includes(f.play_status) ? f.play_status : "unplayed",
     igdb_id: int(f.igdb_id),
@@ -233,6 +251,12 @@ export function findDuplicate(f, rows) {
         return sameRelease && sameFormat(r);
       }
       if (type === "video") return f.tmdb_id && String(r.tmdb_id) === String(f.tmdb_id) && sameFormat(r);
+      if (type === "print") {
+        const isbn = String(f.isbn || "").replace(/[\s-]/g, "").toUpperCase();
+        // Comics share a work id across issues, so an issue number must match too.
+        const sameWork = f.openlibrary_id && r.openlibrary_id === f.openlibrary_id && (r.issue || "") === (f.issue || "");
+        return ((isbn && r.isbn === isbn) || sameWork) && sameFormat(r);
+      }
       return f.igdb_id && String(r.igdb_id) === String(f.igdb_id) && sameFormat(r);
     }) || null
   );

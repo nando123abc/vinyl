@@ -2,15 +2,12 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { saveCollections } from "@/app/admin-actions";
+import { CATEGORIES } from "@/lib/media";
 
-const OPTIONS = [
-  { id: "music", label: "Music", note: "Vinyl, CDs, cassettes" },
-  { id: "video", label: "Video", note: "4K UHD, Blu-ray, DVD — films and TV" },
-  { id: "game", label: "Games", note: "PlayStation, Switch, Xbox, PC" },
-];
+const OPTIONS = CATEGORIES.map(({ id, label, note }) => ({ id, label, note }));
 
 /** Pick which collections appear across the catalogue, dashboard, Add and Manage. */
-export default function CollectionsForm({ initial = ["music", "video", "game"], next = "", submitLabel = "Save" }) {
+export default function CollectionsForm({ initial = ["music", "video", "game", "print"], next = "", submitLabel = "Save" }) {
   const router = useRouter();
   const [selected, setSelected] = useState(initial);
   const [message, setMessage] = useState(null);

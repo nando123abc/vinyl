@@ -4,8 +4,9 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import { getUser, safeNext } from "@/lib/auth";
+import { TYPE_IDS } from "@/lib/media";
 
-export const ALL_TYPES = ["music", "video", "game"];
+export const ALL_TYPES = TYPE_IDS;
 
 /**
  * The signed-in user's profile: { enabled_types, exists }.

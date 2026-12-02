@@ -1,6 +1,7 @@
 "use client";
 import { useActionState, useState } from "react";
 import { requestPasswordReset, signIn } from "@/app/auth-actions";
+import { CATEGORIES } from "@/lib/media";
 
 const label = "font-catalog text-xs text-muted";
 const field =
@@ -14,12 +15,14 @@ export default function Welcome({ next = "/", authError = "" }) {
         <div className="flex min-w-0 flex-[1_1_520px] flex-col gap-7">
           <h1 className="text-[clamp(96px,16vw,168px)] leading-[0.85] font-extrabold tracking-[-0.065em]">Vault</h1>
           <p className="max-w-[520px] text-[22px] leading-[1.25] font-medium tracking-[-0.02em] md:text-[26px]">
-            A private catalogue of records, films, shows and games, the things worth keeping on a shelf.
+            A private catalogue of the things worth keeping on a shelf: records, films, games and books.
           </p>
           <p className="flex max-w-[520px] flex-wrap gap-x-8 gap-y-1 border-t border-ink pt-3 font-catalog text-xs text-muted">
-            <span>MU — Music</span>
-            <span>VI — Video</span>
-            <span>GA — Games</span>
+            {CATEGORIES.map((c) => (
+              <span key={c.id}>
+                {c.prefix} — {c.label}
+              </span>
+            ))}
           </p>
         </div>
         <SignInCard next={next} authError={authError} />
@@ -158,12 +161,12 @@ function FormError({ message }) {
   );
 }
 
-/** Decorative line drawings of a sleeve, a disc case and two game cases (no data). */
+/** Decorative line drawings of a sleeve, a disc case, two game cases and a book stack (no data). */
 function Shelf() {
   return (
     <section
       aria-hidden="true"
-      className="hidden items-end gap-7 border-t-2 border-ink pt-7 pb-10 sm:grid sm:grid-cols-3"
+      className="hidden items-end gap-7 border-t-2 border-ink pt-7 pb-10 sm:grid sm:grid-cols-2 lg:grid-cols-4"
     >
       <div className="flex flex-col gap-2.5">
         <div className="relative h-[200px]">
@@ -173,20 +176,29 @@ function Shelf() {
           />
           <div className="absolute top-0 left-0 h-[200px] w-[200px] border border-ink bg-paper" />
         </div>
-        <ShelfMeta left="MU–0000" right="12″ · 33⅓" />
+        <ShelfMeta left="LI–0000" right="12″ · 33⅓" />
       </div>
       <div className="flex flex-col gap-2.5">
         <div className="flex h-[200px] items-end">
           <div className="h-[200px] w-[134px] border border-l-8 border-ink" />
         </div>
-        <ShelfMeta left="VI–0000" right="4K · BD · DVD" />
+        <ShelfMeta left="WA–0000" right="4K · BD · VHS" />
       </div>
       <div className="flex flex-col gap-2.5">
         <div className="flex h-[200px] items-end gap-[18px]">
           <div className="h-[172px] w-[136px] border border-t-[10px] border-ink" />
           <div className="h-[172px] w-[106px] border border-ink border-t-[10px] border-t-signal" />
         </div>
-        <ShelfMeta left="GA–0000" right="PS5 · Switch" />
+        <ShelfMeta left="PL–0000" right="PS5 · Board" />
+      </div>
+      <div className="flex flex-col gap-2.5">
+        <div className="flex h-[200px] items-end gap-1.5">
+          <div className="h-[190px] w-[34px] border border-ink" />
+          <div className="h-[160px] w-[26px] border border-ink border-t-[6px] border-t-signal" />
+          <div className="h-[176px] w-[42px] border border-ink" />
+          <div className="h-[150px] w-[120px] border border-ink" />
+        </div>
+        <ShelfMeta left="RE–0000" right="Book · Comic · Mag" />
       </div>
     </section>
   );

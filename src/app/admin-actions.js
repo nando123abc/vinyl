@@ -6,7 +6,7 @@ import { createClient } from "@/utils/supabase/server";
 import { getUser } from "@/lib/auth";
 import { RECORDS_TABLE } from "@/lib/db";
 import { buildPayload, findDuplicate, validateForm } from "@/lib/adminRecords";
-import { mediaTypeOf } from "@/lib/media";
+import { TYPE_IDS, mediaTypeOf } from "@/lib/media";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_BULK = 500;
@@ -33,7 +33,7 @@ const FORMAT_LABEL = (f) => (f.media_type === "game" ? f.platform : f.format) ||
 export async function saveItem(form, { allowDuplicate = false } = {}) {
   const s = await session();
   if (!s) return { ok: false, error: "Your session has expired. Sign in again." };
-  if (!form || !["music", "video", "game"].includes(form.media_type)) return { ok: false, error: "Choose what you're adding." };
+  if (!form || !TYPE_IDS.includes(form.media_type)) return { ok: false, error: "Choose what you're adding." };
 
   const errors = validateForm(form);
   if (Object.keys(errors).length) return { ok: false, errors };
@@ -45,7 +45,7 @@ export async function saveItem(form, { allowDuplicate = false } = {}) {
   if (!allowDuplicate) {
     const { data: rows } = await s.supabase
       .from(RECORDS_TABLE)
-      .select("id,media_type,format,platform,musicbrainz_release_id,discogs_id,tmdb_id,igdb_id")
+      .select("id,media_type,format,platform,musicbrainz_release_id,discogs_id,tmdb_id,igdb_id,isbn,issue,openlibrary_id")
       .eq("owner_id", s.user.id);
     const dup = findDuplicate(form, rows || []);
     if (dup) {
@@ -156,7 +156,7 @@ export async function duplicateItem(id) {
 export async function saveCollections(types) {
   const s = await session();
   if (!s) return { ok: false, error: "Your session has expired. Sign in again." };
-  const enabled = ["music", "video", "game"].filter((t) => Array.isArray(types) && types.includes(t));
+  const enabled = TYPE_IDS.filter((t) => Array.isArray(types) && types.includes(t));
   if (!enabled.length) return { ok: false, error: "Pick at least one collection." };
   const { error } = await s.supabase
     .from("profiles")

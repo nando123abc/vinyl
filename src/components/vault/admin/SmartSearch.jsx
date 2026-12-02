@@ -1,12 +1,17 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 
-const SOURCE = { music: "MusicBrainz", video: "TMDB", game: "IGDB" };
+const SOURCE = { music: "MusicBrainz", video: "TMDB", game: "IGDB", print: "Open Library" };
 const MUSIC_SOURCE_LABEL = { discogs: "Discogs", musicbrainz: "MusicBrainz" };
 // MusicBrainz allows ~1 request/second, so music waits a little longer and needs 3 characters.
-const DEBOUNCE = { music: 550, video: 300, game: 300 };
-const MIN_CHARS = { music: 3, video: 2, game: 2 };
-const THUMB_W = { music: 42, video: 28, game: 33 };
+const DEBOUNCE = { music: 550, video: 300, game: 300, print: 400 };
+const MIN_CHARS = { music: 3, video: 2, game: 2, print: 3 };
+const THUMB_W = { music: 42, video: 28, game: 33, print: 28 };
+// Shown under the results: what each source is weak at.
+const SOURCE_HINT = {
+  game: "Board, card and tabletop games aren't on IGDB. Enter them manually.",
+  print: "Search by title, author or ISBN. Single comic issues and magazines are often missing, so enter those manually.",
+};
 
 const ERROR_COPY = {
   401: "Your session has expired. Sign in again to search.",
@@ -37,6 +42,14 @@ function describe(type, r) {
       title: r.title,
       meta: [r.tmdb_type === "tv" ? "TV" : "Movie", r.year].filter(Boolean).join(" · "),
       thumb: r.cover_url,
+    };
+  }
+  if (type === "print") {
+    return {
+      key: r.openlibrary_id || r.isbn,
+      title: r.title,
+      meta: [r.creator, r.year, r.format].filter(Boolean).join(" · "),
+      thumb: r.thumb_url,
     };
   }
   return {
@@ -222,6 +235,7 @@ export default function SmartSearch({ type, pickedKey, onPick, onManual, initial
       >
         Can&apos;t find it? Enter details manually
       </button>
+      {SOURCE_HINT[type] ? <p className="font-catalog text-[11px] leading-relaxed text-muted">{SOURCE_HINT[type]}</p> : null}
     </div>
   );
 }
