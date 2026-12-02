@@ -12,30 +12,53 @@ export const addedAt = (r) => new Date(r.acquired_on || r.created_at);
 
 const qty = (r) => Math.max(1, Number(r.quantity) || 1);
 
-/** Dashboard periods, in the order the toggle shows them. */
+/** Rolling dashboard periods. A specific year is "y2024"; "year" means this year. */
 export const PERIODS = ["all", "year", "1m", "3m", "6m", "12m"];
 
-/** First moment a period covers, or null for all time. */
-export function periodStart(period, now = new Date()) {
-  if (period === "year") return new Date(now.getFullYear(), 0, 1);
+/** Valid period id? (one of PERIODS, or "y" + a four-digit year) */
+export const isPeriod = (p) => PERIODS.includes(p) || /^y(19|20)\d\d$/.test(String(p || ""));
+
+/** The calendar year a period is, or null if it isn't a single year. */
+export function periodYear(period, now = new Date()) {
+  if (period === "year") return now.getFullYear();
+  const m = /^y(\d{4})$/.exec(String(period || ""));
+  return m ? Number(m[1]) : null;
+}
+
+/** { start, end } a period covers (end exclusive); nulls mean open-ended. */
+export function periodRange(period, now = new Date()) {
+  const y = periodYear(period, now);
+  if (y != null) return { start: new Date(y, 0, 1), end: new Date(y + 1, 0, 1) };
   // 12 months: this month plus the 11 before it (lines up with the month charts).
-  if (period === "12m") return new Date(now.getFullYear(), now.getMonth() - 11, 1);
+  if (period === "12m") return { start: new Date(now.getFullYear(), now.getMonth() - 11, 1), end: null };
   // 1 / 3 / 6 months: rolling, from the start of the same day N months ago.
   const n = { "1m": 1, "3m": 3, "6m": 6 }[period];
-  return n ? new Date(now.getFullYear(), now.getMonth() - n, now.getDate()) : null;
+  return { start: n ? new Date(now.getFullYear(), now.getMonth() - n, now.getDate()) : null, end: null };
+}
+
+/** Years that have items in them, newest first (always includes this year). */
+export function yearsWithItems(rows, now = new Date()) {
+  const years = new Set([now.getFullYear()]);
+  for (const r of rows) {
+    if (r.is_wishlist) continue;
+    const y = addedAt(r).getFullYear();
+    if (Number.isFinite(y)) years.add(y);
+  }
+  return [...years].sort((a, b) => b - a);
 }
 
 /**
  * Filter rows by category ("all" | "music" | "video" | "game" | "print") and period
- * (one of PERIODS). Wishlist items are always excluded.
+ * (see isPeriod). Wishlist items are always excluded.
  */
 export function scope(rows, { category = "all", period = "all", now = new Date() } = {}) {
-  const start = periodStart(period, now);
+  const { start, end } = periodRange(period, now);
   return rows.filter(
     (r) =>
       !r.is_wishlist &&
       (category === "all" || mediaTypeOf(r) === category) &&
-      (!start || addedAt(r) >= start)
+      (!start || addedAt(r) >= start) &&
+      (!end || addedAt(r) < end)
   );
 }
 

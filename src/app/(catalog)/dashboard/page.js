@@ -4,7 +4,7 @@ import MonthChart from "@/components/vault/dashboard/MonthChart";
 import { requireUser } from "@/lib/auth";
 import { requireSetup } from "@/lib/profile";
 import { listRecords } from "@/lib/records";
-import { PERIODS, dashboardStats, scope } from "@/lib/stats";
+import { dashboardStats, isPeriod, periodYear, scope, yearsWithItems } from "@/lib/stats";
 import { money, spendingStats } from "@/lib/spending";
 import { specialBreakdown } from "@/lib/copy";
 import { TODO_FILTERS } from "@/lib/catalog";
@@ -56,6 +56,36 @@ const KPI_CELL = [
   "pl-5",
 ];
 
+/** Calendar-year dropdown beside the period toggle (no JS: a <details> menu of links). */
+function YearPicker({ years, selected, category }) {
+  const current = new Date().getFullYear();
+  return (
+    <details className="group relative -ml-px shrink-0">
+      <summary
+        aria-label={selected ? `Year: ${selected}. Choose another year` : "Choose a year"}
+        className={`flex h-11 cursor-pointer list-none items-center gap-1 border border-ink px-3 font-catalog text-xs font-medium whitespace-nowrap md:h-8 [&::-webkit-details-marker]:hidden ${
+          selected ? "bg-ink text-paper" : "text-ink hover:bg-ink/5"
+        }`}
+      >
+        {selected || "Year"} <span aria-hidden="true">▾</span>
+      </summary>
+      <ul className="absolute top-full right-0 z-20 mt-1 max-h-72 w-28 overflow-y-auto border-2 border-ink bg-[#f9f7f2] shadow-[6px_6px_0_rgba(17,17,17,0.12)]">
+        {years.map((y) => (
+          <li key={y}>
+            <Link
+              href={dashHref(category, y === current ? "year" : `y${y}`)}
+              aria-current={y === selected ? "true" : undefined}
+              className={`block px-4 py-2.5 font-catalog text-xs hover:bg-[#ebe6da] ${y === selected ? "font-bold underline underline-offset-4" : ""}`}
+            >
+              {y}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 function dashHref(category, period) {
   const p = new URLSearchParams();
   if (category !== "all") p.set("c", category);
@@ -71,11 +101,13 @@ export default async function DashboardPage({ searchParams }) {
   const { enabled_types: chosen } = await requireSetup("/dashboard");
   const sp = await searchParams;
   const category = chosen.includes(sp?.c) ? sp.c : "all";
-  const period = PERIODS.includes(sp?.period) ? sp.period : "all";
+  const period = isPeriod(sp?.period) ? sp.period : "all";
   const now = new Date();
   const year = now.getFullYear();
 
   const { data: allRows, error } = await listRecords(COLUMNS);
+  const years = yearsWithItems(allRows, now);
+  const selectedYear = periodYear(period, now);
   // Biggest collection first, matching the catalogue tabs.
   const enabled = orderTypesByCount(chosen, allRows);
   // Only the collections this account has switched on.
@@ -164,10 +196,10 @@ export default async function DashboardPage({ searchParams }) {
               );
             })}
           </nav>
-          <nav aria-label="Period" className="flex max-w-full overflow-x-auto border border-ink">
+          <div className="flex max-w-full items-stretch">
+          <nav aria-label="Period" className="flex min-w-0 overflow-x-auto border border-ink">
             {[
               { id: "all", label: "All time" },
-              { id: "year", label: String(year) },
               { id: "1m", label: "1 mo", title: "Last month" },
               { id: "3m", label: "3 mo", title: "Last 3 months" },
               { id: "6m", label: "6 mo", title: "Last 6 months" },
@@ -190,6 +222,8 @@ export default async function DashboardPage({ searchParams }) {
               );
             })}
           </nav>
+          <YearPicker years={years} selected={selectedYear} category={category} />
+          </div>
         </div>
       </section>
 
@@ -225,7 +259,7 @@ export default async function DashboardPage({ searchParams }) {
 
         <div className="mt-4 grid grid-cols-2 border-t border-b border-rule md:grid-cols-4">
           {[
-            { label: period === "all" ? "Total spent" : "Spent in period", value: money(spend.total, { cents: false }) },
+            { label: period === "all" ? "Total spent" : selectedYear ? `Spent in ${selectedYear}` : "Spent in period", value: money(spend.total, { cents: false }) },
             { label: `Spent in ${year}`, value: money(spend.spentThisYear, { cents: false }) },
             { label: "Average per item", value: spend.average == null ? "—" : money(spend.average) },
             { label: "On special copies", value: money(spend.special, { cents: false }) },
