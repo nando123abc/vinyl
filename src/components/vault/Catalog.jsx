@@ -28,7 +28,7 @@ const EMPTY_COPY = {
 
 export default function Catalog({ initialRecords = [], initialControls = {}, enabledTypes = ["music", "video", "game", "print"] }) {
   const [controls, setControls] = useState(() => ({
-    c: "music",
+    c: enabledTypes[0] || "music",
     q: "",
     favs: false,
     special: false,
@@ -55,12 +55,12 @@ export default function Catalog({ initialRecords = [], initialControls = {}, ena
 
   // Keep the URL in sync without a navigation (same approach as before).
   useEffect(() => {
-    const qs = controlsToSearch(controls);
+    const qs = controlsToSearch(controls, enabledTypes[0]);
     const next = `${location.pathname}${qs ? `?${qs}` : ""}`;
     if (next !== `${location.pathname}${location.search}`) {
       window.history.replaceState(null, "", next);
     }
-  }, [controls]);
+  }, [controls, enabledTypes]);
 
   const owned = useMemo(() => initialRecords.filter((r) => !r.is_wishlist), [initialRecords]);
   const wishlistAll = useMemo(() => initialRecords.filter((r) => r.is_wishlist), [initialRecords]);

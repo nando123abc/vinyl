@@ -5,7 +5,7 @@ import { readControls } from "@/lib/catalog";
 import { getUser, safeNext } from "@/lib/auth";
 import { listRecords } from "@/lib/records";
 import { requireSetup } from "@/lib/profile";
-import { mediaTypeOf } from "@/lib/media";
+import { mediaTypeOf, orderTypesByCount } from "@/lib/media";
 
 export const dynamic = "force-dynamic";
 
@@ -23,12 +23,14 @@ export default async function Home({ searchParams }) {
     );
   }
 
-  const { enabled_types: enabled } = await requireSetup("/");
+  const { enabled_types: chosen } = await requireSetup("/");
   const { data: all, error } = await listRecords();
+  // Biggest collection first: it's the first tab and what opens without ?c=.
+  const enabled = orderTypesByCount(chosen, all);
   // Only the collections this account has switched on.
   const records = all.filter((r) => enabled.includes(mediaTypeOf(r)));
   const controls = readControls(sp);
-  if (!enabled.includes(controls.c)) controls.c = enabled[0];
+  if (!sp?.c || !enabled.includes(controls.c)) controls.c = enabled[0];
   const warningMessage = error ? `Catalogue is temporarily unavailable: ${error}` : "";
 
   return (

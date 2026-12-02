@@ -4,7 +4,8 @@ import { CATEGORIES } from "@/lib/media";
 
 export default function CategoryTabs({ category, counts, stats, onSelect, panelId, enabledTypes = ["music", "video", "game", "print"] }) {
   const tabRefs = useRef({});
-  const cats = CATEGORIES.filter((c) => enabledTypes.includes(c.id));
+  // In the order given (biggest collection first), not the default order.
+  const cats = enabledTypes.map((id) => CATEGORIES.find((c) => c.id === id)).filter(Boolean);
 
   // WAI-ARIA tabs: arrow keys move between tabs, Home/End jump to the ends.
   const onKeyDown = (e) => {

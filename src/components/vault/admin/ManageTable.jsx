@@ -24,6 +24,7 @@ import {
 } from "@/lib/manage";
 
 const THUMB_W = { music: 44, video: 30, game: 35, print: 30 };
+const TYPE_VIEW_IDS = ["music", "video", "game", "print"];
 const shortDate = (v) =>
   v ? new Date(v).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : "—";
 
@@ -130,7 +131,7 @@ export default function ManageTable({ rows, numbers, initialParams, enabledTypes
       {/* Views + search */}
       <div className="flex flex-col gap-y-1 border-t border-b border-t-ink border-b-rule py-1.5 lg:flex-row lg:items-center lg:gap-x-5">
         <div className="-mx-4 flex items-center gap-5 overflow-x-auto px-4 lg:mx-0 lg:px-0">
-          {VIEWS.filter((v) => !["music", "video", "game", "print"].includes(v.id) || (enabledTypes.length > 1 && enabledTypes.includes(v.id))).map((v) => (
+          {orderedViews(enabledTypes).map((v) => (
             <button
               key={v.id}
               type="button"
@@ -356,6 +357,13 @@ export default function ManageTable({ rows, numbers, initialParams, enabledTypes
       </p>
     </>
   );
+}
+
+/** All, then your collections biggest first (only when you have more than one), then the rest. */
+function orderedViews(enabledTypes) {
+  const isType = (v) => TYPE_VIEW_IDS.includes(v.id);
+  const types = enabledTypes.length > 1 ? enabledTypes.map((id) => VIEWS.find((v) => v.id === id)).filter(Boolean) : [];
+  return [VIEWS.find((v) => v.id === "all"), ...types, ...VIEWS.filter((v) => !isType(v) && v.id !== "all")];
 }
 
 function Row({ r, number, checked, onToggle, onDuplicate, onWishlist, onDelete }) {

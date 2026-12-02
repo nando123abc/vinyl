@@ -2,7 +2,7 @@ import ManageTable from "@/components/vault/admin/ManageTable";
 import { requireUser } from "@/lib/auth";
 import { listRecords } from "@/lib/records";
 import { readManageParams } from "@/lib/manage";
-import { catalogNumbers, mediaTypeOf } from "@/lib/media";
+import { catalogNumbers, mediaTypeOf, orderTypesByCount } from "@/lib/media";
 import { requireSetup } from "@/lib/profile";
 
 export const dynamic = "force-dynamic";
@@ -47,8 +47,10 @@ const COLUMNS = [
 export default async function ManagePage({ searchParams }) {
   await requireUser("/admin/manage");
   const sp = await searchParams;
-  const { enabled_types: enabled } = await requireSetup("/admin/manage");
+  const { enabled_types: chosen } = await requireSetup("/admin/manage");
   const { data: allRows, error } = await listRecords(COLUMNS);
+  // Biggest collection first, matching the catalogue tabs.
+  const enabled = orderTypesByCount(chosen, allRows);
   // Catalogue numbers come from the whole vault so they match the catalogue.
   const numbers = Object.fromEntries(catalogNumbers(allRows));
   const rows = allRows.filter((r) => enabled.includes(mediaTypeOf(r)));

@@ -10,6 +10,21 @@ export const CATEGORIES = [
   { id: "print", label: "Print", prefix: "PR", noun: "book", note: "Books, comics, manga, magazines" },
 ];
 export const TYPE_IDS = CATEGORIES.map((c) => c.id);
+
+/**
+ * A user's collections, biggest first (owned items, wishlist excluded). Ties, and empty
+ * collections, keep the default order (Audio, Video, Games, Print).
+ */
+export function orderTypesByCount(types, rows) {
+  const counts = new Map();
+  for (const r of rows || []) {
+    if (r.is_wishlist) continue;
+    const t = r.media_type || "music";
+    counts.set(t, (counts.get(t) || 0) + 1);
+  }
+  const rank = (t) => TYPE_IDS.indexOf(t);
+  return [...types].sort((a, b) => (counts.get(b) || 0) - (counts.get(a) || 0) || rank(a) - rank(b));
+}
 export const typeLabel = (id) => CATEGORIES.find((c) => c.id === id)?.label || id;
 
 // Format *groups* used for filters and stats. Stored music formats are granular

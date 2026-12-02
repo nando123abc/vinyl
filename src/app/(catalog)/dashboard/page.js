@@ -8,7 +8,7 @@ import { dashboardStats, scope } from "@/lib/stats";
 import { money, spendingStats } from "@/lib/spending";
 import { specialBreakdown } from "@/lib/copy";
 import { TODO_FILTERS } from "@/lib/catalog";
-import { CATEGORIES, mediaTypeOf } from "@/lib/media";
+import { CATEGORIES, mediaTypeOf, orderTypesByCount } from "@/lib/media";
 import { normalizeCoverUrl } from "@/lib/covers";
 
 export const dynamic = "force-dynamic";
@@ -68,17 +68,19 @@ const shortDate = (d) => d.toLocaleDateString("en-US", { month: "short", day: "n
 
 export default async function DashboardPage({ searchParams }) {
   await requireUser("/dashboard");
-  const { enabled_types: enabled } = await requireSetup("/dashboard");
+  const { enabled_types: chosen } = await requireSetup("/dashboard");
   const sp = await searchParams;
-  const category = enabled.includes(sp?.c) ? sp.c : "all";
+  const category = chosen.includes(sp?.c) ? sp.c : "all";
   const period = ["year", "12m"].includes(sp?.period) ? sp.period : "all";
   const now = new Date();
   const year = now.getFullYear();
 
   const { data: allRows, error } = await listRecords(COLUMNS);
+  // Biggest collection first, matching the catalogue tabs.
+  const enabled = orderTypesByCount(chosen, allRows);
   // Only the collections this account has switched on.
   const rows = allRows.filter((r) => enabled.includes(mediaTypeOf(r)));
-  const cats = CATS.filter((c) => c.id === "all" || enabled.includes(c.id));
+  const cats = [CATS[0], ...enabled.map((id) => CATS.find((c) => c.id === id)).filter(Boolean)];
   const stats = dashboardStats(rows, { category, period, now });
   const spend = spendingStats(rows, { category, period, now });
   const scopedRows = scope(rows, { category, period, now });

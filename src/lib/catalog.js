@@ -70,10 +70,13 @@ export function readControls(sp) {
   };
 }
 
-/** Inverse of readControls: only non-default values, so URLs stay short. */
-export function controlsToSearch(c) {
+/**
+ * Inverse of readControls: only non-default values, so URLs stay short.
+ * `defaultCategory` is the tab shown when there's no ?c= (the user's biggest collection).
+ */
+export function controlsToSearch(c, defaultCategory = "music") {
   const p = new URLSearchParams();
-  if (c.c && c.c !== "music") p.set("c", c.c);
+  if (c.c && c.c !== defaultCategory) p.set("c", c.c);
   if (c.q) p.set("q", c.q);
   if (c.sort && c.sort !== DEFAULT_SORT) p.set("sort", c.sort);
   if (c.format) p.set("format", c.format);
