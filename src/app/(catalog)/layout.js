@@ -1,5 +1,6 @@
 import SiteHeader from "@/components/vault/SiteHeader";
 import SiteFooter from "@/components/vault/SiteFooter";
+import MobileTabBar from "@/components/vault/MobileTabBar";
 import { getUser } from "@/lib/auth";
 
 // Paper-coloured browser chrome on the public pages; /admin and /dashboard keep the dark
@@ -21,11 +22,18 @@ export default async function CatalogLayout({ children }) {
   const user = await getUser();
   return (
     <div className="theme-liner text-[15px]">
-      <div className="mx-auto max-w-[1200px] px-4 pt-7 pb-18 md:px-8">
+      {/* Side padding respects the iPhone's rounded corners / notch in landscape.
+          Signed in on phones, the bottom padding clears the fixed tab bar (72px). */}
+      <div
+        className={`mx-auto max-w-[1200px] pt-2 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] md:px-8 md:pt-7 md:pb-18 ${
+          user ? "pb-[104px]" : "pb-10"
+        }`}
+      >
         <SiteHeader signedIn={!!user} />
         {children}
         <SiteFooter compact={!user} />
       </div>
+      {user ? <MobileTabBar /> : null}
     </div>
   );
 }

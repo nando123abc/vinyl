@@ -72,14 +72,16 @@ html, body, #__next, #root {
 @supports not (overflow: clip) {
   html, body, #__next, #root { overflow-x: hidden; }
 }
-main {
-  padding-top: env(safe-area-inset-top);
-  padding-bottom: env(safe-area-inset-bottom);
-}
+/* Safe areas (notch / home indicator) are applied once, on <body> in layout.js. */
 img, video, canvas, svg, iframe {
   max-width: 100%;
   height: auto;
   display: block;
+}
+
+/* Pages that draw their own phone top bar (item detail, Add / Edit) hide the site header there. */
+@media (max-width: 767px) {
+  .theme-liner:has([data-mobile-topbar]) .site-header { display: none; }
 }
 
 /* ===== Liner Notes theme scope =====
@@ -120,7 +122,7 @@ img, video, canvas, svg, iframe {
   .liner-tab {
     font-family: var(--font-inter-tight), system-ui, sans-serif;
     font-weight: 800;
-    font-size: clamp(36px, 9vw, 80px);
+    font-size: clamp(34px, 9.5vw, 80px);
     line-height: 0.9;
     letter-spacing: -0.055em;
     color: var(--faint);
@@ -130,6 +132,10 @@ img, video, canvas, svg, iframe {
     cursor: pointer;
   }
   .liner-tab:hover { color: var(--muted); }
+  /* Four collections on a phone: shrink so Audio · Video · Games · Print stay on one line. */
+  @media (max-width: 767px) {
+    .liner-tabs-4 .liner-tab { font-size: clamp(22px, 6.3vw, 37px); }
+  }
   .liner-tab[aria-selected="true"] { color: var(--ink); }
 
   /* Text filters; the active one is bold + underlined */

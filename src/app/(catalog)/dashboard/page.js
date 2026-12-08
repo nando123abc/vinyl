@@ -65,7 +65,7 @@ function YearPicker({ years, selected, category }) {
     <details className="group relative -ml-px shrink-0">
       <summary
         aria-label={selected ? `Year: ${selected}. Choose another year` : "Choose a year"}
-        className={`flex h-11 cursor-pointer list-none items-center gap-1 border border-ink px-3 font-catalog text-xs font-medium whitespace-nowrap md:h-8 [&::-webkit-details-marker]:hidden ${
+        className={`flex h-11 cursor-pointer list-none items-center gap-1 border border-ink px-2 font-catalog sm:px-3 text-xs font-medium whitespace-nowrap md:h-8 [&::-webkit-details-marker]:hidden ${
           selected ? "bg-ink text-paper" : "text-ink hover:bg-ink/5"
         }`}
       >
@@ -185,10 +185,11 @@ export default async function DashboardPage({ searchParams }) {
       ) : null}
 
       {/* Title + filters */}
-      <section className="flex flex-wrap items-end justify-between gap-5 pt-8 pb-5 md:pt-10">
+      <section className="flex flex-wrap items-end justify-between gap-4 pt-6 pb-5 md:gap-5 md:pt-10">
         <h1 className="text-[clamp(52px,9vw,80px)] leading-[0.9] font-extrabold tracking-[-0.055em]">Dashboard</h1>
-        <div className="flex flex-col items-start gap-2.5 sm:items-end">
-          <nav aria-label="Category" className="flex gap-[18px]">
+        {/* Phones: full-width period control, category filters scroll sideways. */}
+        <div className="flex w-full flex-col items-stretch gap-2.5 sm:w-auto sm:items-end">
+          <nav aria-label="Category" className="-mx-4 flex gap-[18px] overflow-x-auto px-4 whitespace-nowrap sm:mx-0 sm:px-0">
             {(cats.length > 2 ? cats : cats.filter((c) => c.id !== "all")).map((c) => {
               const on = c.id === category;
               return (
@@ -205,8 +206,8 @@ export default async function DashboardPage({ searchParams }) {
               );
             })}
           </nav>
-          <div className="flex max-w-full items-stretch">
-          <nav aria-label="Period" className="flex min-w-0 overflow-x-auto border border-ink">
+          <div className="flex w-full max-w-full items-stretch sm:w-auto">
+          <nav aria-label="Period" className="flex min-w-0 flex-1 overflow-x-auto border border-ink sm:flex-none">
             {[
               { id: "all", label: "All time" },
               { id: "1m", label: "1 mo", title: "Last month" },
@@ -222,7 +223,7 @@ export default async function DashboardPage({ searchParams }) {
                   aria-current={on ? "true" : undefined}
                   aria-label={p.title}
                   title={p.title}
-                  className={`inline-flex h-11 shrink-0 items-center px-3 font-catalog text-xs font-medium whitespace-nowrap md:h-8 ${
+                  className={`inline-flex h-11 flex-1 shrink-0 items-center justify-center px-2 font-catalog text-xs font-medium whitespace-nowrap sm:flex-none sm:px-3 md:h-8 ${
                     on ? "bg-ink text-paper hover:text-paper" : "text-ink hover:bg-ink/5"
                   }`}
                 >
@@ -283,7 +284,7 @@ export default async function DashboardPage({ searchParams }) {
           ))}
         </div>
 
-        <div className="grid grid-cols-1 gap-10 pt-9 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-8 pt-7 md:gap-10 md:pt-9 lg:grid-cols-3">
           <div className="lg:col-span-2">
             <MonthChart months={spend.perMonth.map((m) => ({ ...m, n: m.amount }))} title="Spent per month" kind="money" />
           </div>
@@ -389,7 +390,7 @@ export default async function DashboardPage({ searchParams }) {
       </section>
 
       <h2 className="mt-14 border-t-2 border-ink pt-4 text-[28px] font-extrabold tracking-[-0.03em]">Collection</h2>
-      <section className="grid grid-cols-1 gap-10 pt-6 lg:grid-cols-3">
+      <section className="grid grid-cols-1 gap-8 pt-6 md:gap-10 lg:grid-cols-3">
         {/* Added per month (2/3) */}
         <div className="lg:col-span-2">
           <MonthChart months={stats.perMonth} />

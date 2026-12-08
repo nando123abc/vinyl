@@ -40,7 +40,7 @@ export default async function Home({ searchParams }) {
           {warningMessage}
         </div>
       ) : null}
-      <Catalog initialRecords={records} initialControls={controls} enabledTypes={enabled} />
+      <Catalog initialRecords={records} initialControls={controls} initialSearchOpen={sp?.search === "1"} enabledTypes={enabled} />
     </main>
   );
 }

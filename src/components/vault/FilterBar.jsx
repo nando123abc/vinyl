@@ -28,7 +28,7 @@ const SORT_LABELS = {
   },
 };
 
-export default function FilterBar({ category, controls, items, onChange }) {
+export default function FilterBar({ category, controls, items, onChange, searchOpen = false }) {
   // Counts for the type toggle use the whole category; format counts follow the type.
   const typed = useMemo(
     () => (category === "video" && controls.type ? items.filter((r) => r.sub_type === controls.type) : items),
@@ -60,7 +60,35 @@ export default function FilterBar({ category, controls, items, onChange }) {
       </Filter>
     ) : null;
 
+  // Sort (and the grid/index switch) as mono text at the end of the phone filter row.
+  const sortSelect = (
+    <MonoSelect
+      label="Sort"
+      hideLabel
+      value={controls.sort}
+      onChange={(sort) => onChange({ sort })}
+      options={Object.entries(sortLabels).map(([value, label]) => ({ value, label }))}
+    />
+  );
+  const viewToggle = (
+    <div role="group" aria-label="View" className="flex shrink-0 items-center font-catalog text-xs text-muted">
+      <ViewButton pressed={controls.view === "grid"} onClick={() => onChange({ view: "grid" })}>
+        Grid
+      </ViewButton>
+      <span aria-hidden="true">/</span>
+      <ViewButton pressed={controls.view === "index"} onClick={() => onChange({ view: "index" })}>
+        Index
+      </ViewButton>
+    </div>
+  );
+  const showSearchOnPhone = searchOpen || !!controls.q;
+
   return (
+    <>
+    {/* Phones: Video's All / Movies / TV is a full-width 3-part control above the filters. */}
+    {category === "video" ? (
+      <TypeToggle controls={controls} onChange={onChange} className="mb-3 grid grid-cols-3 md:hidden" />
+    ) : null}
     <div className="border-t border-b border-t-ink border-b-rule">
       {todo ? (
         <div className="flex flex-wrap items-center gap-3 border-b border-rule py-2 font-catalog text-xs">
@@ -78,28 +106,11 @@ export default function FilterBar({ category, controls, items, onChange }) {
       ) : null}
       <div className="flex flex-col gap-x-5 gap-y-1 py-1.5 lg:flex-row lg:flex-wrap lg:items-center">
         {/* Filters: scroll sideways on small screens */}
-        <div className="-mx-4 flex min-w-0 items-center gap-5 overflow-x-auto px-4 lg:mx-0 lg:overflow-visible lg:px-0">
+        <div className="-mx-4 flex min-w-0 items-center gap-[18px] overflow-x-auto px-4 whitespace-nowrap md:gap-5 lg:mx-0 lg:overflow-visible lg:px-0">
           {category === "video" ? (
             <>
-              <div role="group" aria-label="Type" className="flex shrink-0 border border-ink">
-                {[{ id: "", label: "All" }, ...VIDEO_TYPES].map((t) => {
-                  const on = controls.type === t.id;
-                  return (
-                    <button
-                      key={t.id || "all"}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => onChange({ type: t.id, format: "" })}
-                      className={`h-11 px-3.5 text-sm font-semibold md:h-[34px] ${
-                        on ? "bg-ink text-paper" : "text-ink hover:bg-ink/5"
-                      }`}
-                    >
-                      {t.label}
-                    </button>
-                  );
-                })}
-              </div>
-              <Divider />
+              <TypeToggle controls={controls} onChange={onChange} className="hidden shrink-0 md:flex" />
+              <Divider className="hidden md:block" />
             </>
           ) : null}
 
@@ -183,13 +194,23 @@ export default function FilterBar({ category, controls, items, onChange }) {
               ) : null}
             </>
           )}
+          <span className="ml-auto flex shrink-0 items-center gap-x-4 pl-2 md:hidden">
+            {sortSelect}
+            {viewToggle}
+          </span>
         </div>
 
-        {/* Search + sort + view */}
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 lg:ml-auto lg:flex-nowrap">
-          <label className="flex h-11 min-w-0 basis-full items-center gap-2 border-b border-ink sm:flex-1 sm:basis-auto lg:h-9 lg:w-[240px] lg:flex-none">
+        {/* Search + sort + view. On phones search opens from the top-bar icon, as a full-width
+            row above the filters; sort and view sit at the end of the filter row instead. */}
+        <div
+          className={`items-center gap-x-5 gap-y-1 max-md:order-first md:flex md:flex-wrap lg:ml-auto lg:flex-nowrap ${
+            showSearchOnPhone ? "flex" : "hidden"
+          }`}
+        >
+          <label className="flex h-11 min-w-0 flex-1 basis-full items-center gap-2 border-b border-ink sm:basis-auto lg:h-9 lg:w-[240px] lg:flex-none">
             <span className="sr-only">Search</span>
             <input
+              id="catalog-search"
               type="search"
               inputMode="search"
               value={controls.q}
@@ -202,24 +223,37 @@ export default function FilterBar({ category, controls, items, onChange }) {
               <path d="M20 20l-4-4" />
             </svg>
           </label>
-          <MonoSelect
-            label="Sort"
-            hideLabel
-            value={controls.sort}
-            onChange={(sort) => onChange({ sort })}
-            options={Object.entries(sortLabels).map(([value, label]) => ({ value, label }))}
-          />
-          <div role="group" aria-label="View" className="flex items-center font-catalog text-xs text-muted">
-            <ViewButton pressed={controls.view === "grid"} onClick={() => onChange({ view: "grid" })}>
-              Grid
-            </ViewButton>
-            <span aria-hidden="true">/</span>
-            <ViewButton pressed={controls.view === "index"} onClick={() => onChange({ view: "index" })}>
-              Index
-            </ViewButton>
-          </div>
+          <span className="hidden items-center gap-x-5 md:flex">
+            {sortSelect}
+            {viewToggle}
+          </span>
         </div>
       </div>
+    </div>
+    </>
+  );
+}
+
+/** Video: All / Movies / TV. */
+function TypeToggle({ controls, onChange, className = "" }) {
+  return (
+    <div role="group" aria-label="Type" className={`border border-ink ${className}`}>
+      {[{ id: "", label: "All" }, ...VIDEO_TYPES].map((t, i) => {
+        const on = controls.type === t.id;
+        return (
+          <button
+            key={t.id || "all"}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onChange({ type: t.id, format: "" })}
+            className={`h-11 px-3.5 text-sm font-semibold md:h-[34px] ${i > 0 ? "max-md:border-l max-md:border-ink" : ""} ${
+              on ? "bg-ink text-paper" : "text-ink hover:bg-ink/5"
+            }`}
+          >
+            {t.label}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -233,8 +267,8 @@ function Filter({ pressed, count, onClick, children }) {
   );
 }
 
-function Divider() {
-  return <span aria-hidden="true" className="h-6 w-px shrink-0 bg-rule" />;
+function Divider({ className = "" }) {
+  return <span aria-hidden="true" className={`h-6 w-px shrink-0 bg-rule ${className}`} />;
 }
 
 function ViewButton({ pressed, onClick, children }) {
@@ -250,15 +284,25 @@ function ViewButton({ pressed, onClick, children }) {
   );
 }
 
-/** Native select styled as mono text, e.g. "Status: Any ▾". */
+/**
+ * Native select styled as mono text, e.g. "Status: Any ▾". The real <select> sits invisibly on
+ * top at 16px, so iOS doesn't zoom when it opens; the small mono text underneath is what shows.
+ */
 function MonoSelect({ label, hideLabel, value, onChange, options }) {
+  const current = options.find((o) => o.value === value)?.label ?? options[0]?.label ?? "";
   return (
-    <label className="inline-flex min-h-11 shrink-0 items-center gap-1 font-catalog text-xs text-muted hover:text-ink">
+    <label className="relative inline-flex min-h-11 shrink-0 items-center gap-1 font-catalog text-xs text-muted hover:text-ink">
       <span className={hideLabel ? "sr-only" : undefined}>{label}:</span>
+      <span aria-hidden="true" className="max-w-[12rem] truncate text-ink">
+        {current}
+      </span>
+      <span aria-hidden="true" className="pointer-events-none">
+        ▾
+      </span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="field-sizing-content max-w-[12rem] cursor-pointer appearance-none truncate bg-transparent text-ink outline-none"
+        className="absolute inset-0 h-full w-full cursor-pointer appearance-none text-base opacity-0"
       >
         {options.map((o) => (
           <option key={o.value || "any"} value={o.value}>
@@ -266,9 +310,6 @@ function MonoSelect({ label, hideLabel, value, onChange, options }) {
           </option>
         ))}
       </select>
-      <span aria-hidden="true" className="pointer-events-none">
-        ▾
-      </span>
     </label>
   );
 }

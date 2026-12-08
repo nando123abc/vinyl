@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const LINKS = [
-  { href: "/", label: "Catalogue", match: (p) => p === "/" || p.startsWith("/item/"), hideOnPhone: true },
+  { href: "/", label: "Catalogue", match: (p) => p === "/" || p.startsWith("/item/") },
   { href: "/dashboard", label: "Dashboard", match: (p) => p.startsWith("/dashboard") },
   { href: "/admin/manage", label: "Manage", match: (p) => p.startsWith("/admin") },
 ];
@@ -20,7 +20,7 @@ export default function HeaderNav() {
             key={l.href}
             href={l.href}
             aria-current={current ? "page" : undefined}
-            className={`min-h-11 items-center ${l.hideOnPhone ? "hidden sm:inline-flex" : "inline-flex"} ${
+            className={`inline-flex min-h-11 items-center ${
               current ? "font-bold underline decoration-2 underline-offset-[6px]" : "text-muted hover:text-ink"
             }`}
           >

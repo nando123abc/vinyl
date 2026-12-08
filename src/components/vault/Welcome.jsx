@@ -11,13 +11,13 @@ const field =
 export default function Welcome({ next = "/", authError = "" }) {
   return (
     <main>
-      <section className="flex flex-wrap items-start gap-12 pt-10 pb-12 md:gap-16 md:pt-14">
-        <div className="flex min-w-0 flex-[1_1_520px] flex-col gap-7">
-          <h1 className="text-[clamp(96px,16vw,168px)] leading-[0.85] font-extrabold tracking-[-0.065em]">Vault</h1>
-          <p className="max-w-[520px] text-[22px] leading-[1.25] font-medium tracking-[-0.02em] md:text-[26px]">
+      <section className="flex flex-wrap items-start gap-7 pt-8 pb-8 md:gap-16 md:pt-14 md:pb-12">
+        <div className="flex min-w-0 flex-[1_1_520px] flex-col gap-4 md:gap-7">
+          <h1 className="text-[104px] leading-[0.85] font-extrabold tracking-[-0.065em] md:text-[clamp(96px,16vw,168px)]">Vault</h1>
+          <p className="max-w-[520px] text-[21px] leading-[1.25] font-medium tracking-[-0.02em] md:text-[26px]">
             A private catalogue of the things worth keeping on a shelf: records, films, games and books.
           </p>
-          <p className="flex max-w-[520px] flex-wrap gap-x-8 gap-y-1 border-t border-ink pt-3 font-catalog text-xs text-muted">
+          <p className="flex max-w-[520px] flex-wrap gap-x-4 gap-y-1 border-t border-ink pt-3 font-catalog text-[11px] text-muted sm:gap-x-8 sm:text-xs">
             {CATEGORIES.map((c) => (
               <span key={c.id}>
                 {c.prefix} — {c.label}
@@ -29,6 +29,7 @@ export default function Welcome({ next = "/", authError = "" }) {
       </section>
 
       <Shelf />
+      <PhoneShelf />
     </main>
   );
 }
@@ -46,7 +47,7 @@ function SignInCard({ next, authError }) {
       <form
         action={resetAction}
         aria-labelledby="reset-title"
-        className="flex w-full flex-[0_1_380px] flex-col gap-[18px] border-2 border-ink bg-[#f9f7f2] p-6 md:p-7"
+        className="flex w-full flex-[1_1_100%] flex-col gap-4 border-2 border-ink bg-[#f9f7f2] p-5 sm:flex-[0_1_380px] md:gap-[18px] md:p-7"
       >
         <div className="flex items-baseline justify-between">
           <h2 id="reset-title" className="text-[28px] font-extrabold tracking-[-0.03em]">
@@ -98,7 +99,7 @@ function SignInCard({ next, authError }) {
     <form
       action={signInAction}
       aria-labelledby="signin-title"
-      className="flex w-full flex-[0_1_380px] flex-col gap-[18px] border-2 border-ink bg-[#f9f7f2] p-6 md:p-7"
+      className="flex w-full flex-[1_1_100%] flex-col gap-4 border-2 border-ink bg-[#f9f7f2] p-5 sm:flex-[0_1_380px] md:gap-[18px] md:p-7"
     >
       <div className="flex items-baseline justify-between">
         <h2 id="signin-title" className="text-[28px] font-extrabold tracking-[-0.03em]">
@@ -199,6 +200,31 @@ function Shelf() {
           <div className="h-[150px] w-[120px] border border-ink" />
         </div>
         <ShelfMeta left="PR–0000" right="Book · Comic · Mag" />
+      </div>
+    </section>
+  );
+}
+
+/** Phones: the same outline drawings, smaller, on one row. */
+function PhoneShelf() {
+  return (
+    <section aria-hidden="true" className="flex items-end justify-between border-t-2 border-ink pt-[18px] pb-8 sm:hidden">
+      <div className="relative h-[84px] w-[110px]">
+        <div
+          className="absolute top-[4px] left-[28px] h-[76px] w-[76px] rounded-full border border-ink"
+          style={{ background: "radial-gradient(circle, #f4f1ea 0 3%, #c0271b 3.5% 17%, #f4f1ea 17.5% 100%)" }}
+        />
+        <div className="absolute top-0 left-0 h-[84px] w-[84px] border border-ink bg-paper" />
+      </div>
+      <div className="h-[84px] w-[56px] border border-l-[5px] border-ink" />
+      <div className="flex items-end gap-1.5">
+        <div className="h-[72px] w-[56px] border border-t-[6px] border-ink" />
+        <div className="h-[72px] w-[44px] border border-ink border-t-[6px] border-t-signal" />
+      </div>
+      <div className="flex items-end gap-1">
+        <div className="h-[80px] w-[14px] border border-ink" />
+        <div className="h-[68px] w-[11px] border border-ink border-t-[4px] border-t-signal" />
+        <div className="h-[74px] w-[18px] border border-ink" />
       </div>
     </section>
   );

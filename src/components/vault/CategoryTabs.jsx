@@ -23,11 +23,13 @@ export default function CategoryTabs({ category, counts, stats, onSelect, panelI
   };
 
   return (
-    <section className="flex flex-wrap items-end justify-between gap-6 pt-8 pb-6 md:pt-10 md:pb-7">
+    <section className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2.5 pt-5 pb-3.5 md:pt-10 md:pb-7">
       <div
         role="tablist"
         aria-label="Media category"
-        className="-mx-4 flex max-w-[calc(100%+2rem)] items-baseline gap-4 overflow-x-auto px-4 pt-2 md:mx-0 md:max-w-full md:gap-8 md:overflow-visible md:px-0"
+        className={`-mx-4 flex max-w-[calc(100%+2rem)] items-baseline gap-3.5 overflow-x-auto px-4 pt-2 md:mx-0 md:max-w-full md:gap-8 md:overflow-visible md:px-0 ${
+          cats.length >= 4 ? "liner-tabs-4" : ""
+        }`}
         onKeyDown={onKeyDown}
       >
         {cats.map(({ id, label }) => {
@@ -48,7 +50,7 @@ export default function CategoryTabs({ category, counts, stats, onSelect, panelI
               onClick={() => onSelect(id)}
             >
               {label}
-              <sup className="relative top-2 ml-1 align-top font-catalog text-xs font-medium tracking-normal">
+              <sup className="relative top-1 ml-0.5 align-top font-catalog text-[10px] font-medium tracking-normal md:top-2 md:ml-1 md:text-xs">
                 {counts[id] ?? 0}
               </sup>
             </button>
@@ -56,7 +58,11 @@ export default function CategoryTabs({ category, counts, stats, onSelect, panelI
         })}
       </div>
 
-      <dl className="grid grid-cols-3 gap-6 font-catalog text-xs text-muted md:gap-8">
+      {/* Phones: the three stat blocks collapse to one mono line. */}
+      <p className="w-full font-catalog text-xs text-muted md:hidden">
+        {stats.map((s) => `${s.value} ${s.label.toLowerCase()}`).join(" · ")}
+      </p>
+      <dl className="hidden grid-cols-3 gap-6 font-catalog text-xs text-muted md:grid md:gap-8">
         {stats.map((s) => (
           <div key={s.label} className="flex flex-col-reverse gap-1">
             <dd className="font-liner text-[28px] leading-none font-bold text-ink">{s.value}</dd>

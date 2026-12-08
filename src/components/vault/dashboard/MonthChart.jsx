@@ -76,7 +76,9 @@ export default function MonthChart({ months, title = "Added per month", kind = "
                 <span
                   className={`absolute bottom-[18px] font-catalog text-[10px] ${on || m.current ? "text-ink" : "text-muted"}`}
                 >
-                  {m.label}
+                  {/* Phones: single-letter months so 12 labels fit. */}
+                  <span className="md:hidden">{m.label.charAt(0)}</span>
+                  <span className="hidden md:inline">{m.label}</span>
                 </span>
               </div>
             );

@@ -43,7 +43,7 @@ const TABLETOP_PUBLISHERS = ["Asmodee", "Stonemaier Games", "Fantasy Flight Game
 
 const label = "font-catalog text-xs text-muted";
 const underlineInput =
-  "h-10 w-full border-0 border-b border-ink bg-transparent p-0 text-[15px] text-ink outline-none focus-visible:border-b-2 aria-[invalid=true]:border-signal";
+  "h-10 w-full border-0 border-b border-ink bg-transparent p-0 text-base text-ink outline-none md:text-[15px] focus-visible:border-b-2 aria-[invalid=true]:border-signal";
 
 /**
  * Add (mode="new") and Edit (mode="edit") for every media type, per the Admin — Add board.
@@ -295,8 +295,21 @@ export default function ItemForm({
   const previewItem = { ...form, id: form.id || "preview" };
   const previewNo = form.is_wishlist ? "Wishlist" : editing ? itemNumber : nextNumbers[type] || "";
 
+  const cancelHref = editing ? `/item/${form.id}` : "/admin/manage";
+
   return (
     <div ref={topRef} className="scroll-mt-6">
+      {/* Phones: full-screen editor with its own top bar (the site header and tab bar hide). */}
+      <div
+        data-mobile-topbar
+        className="-mx-4 flex min-h-[56px] items-center justify-between border-b-2 border-ink px-1 md:hidden"
+      >
+        <Link href={cancelHref} className="inline-flex min-h-11 w-20 items-center px-3 font-medium">
+          Cancel
+        </Link>
+        <span className="font-bold">{editing ? "Edit" : "Add to catalogue"}</span>
+        <span className="w-20" aria-hidden="true" />
+      </div>
       {notice ? (
         <div role="status" className="mt-6 flex flex-wrap items-center gap-3 border border-ink px-4 py-3 text-sm">
           <span>{notice.text}</span>
@@ -373,7 +386,17 @@ export default function ItemForm({
             ) : factsEditable ? (
               <FactInputs type={type} form={form} set={set} errors={errors} onFindCover={findCover} coverStatus={coverStatus} />
             ) : (
-              <FactRows type={type} form={form} label={label_} coverStatus={coverStatus} />
+              // Phones: a small cover beside the facts (the preview card is desktop-only).
+              <div className="flex gap-3">
+                {form.cover_url ? (
+                  <div className="w-[72px] shrink-0 pt-2.5 lg:hidden">
+                    <CoverArt key={form.cover_url} item={previewItem} sizes="72px" />
+                  </div>
+                ) : null}
+                <div className="min-w-0 flex-1">
+                  <FactRows type={type} form={form} label={label_} coverStatus={coverStatus} />
+                </div>
+              </div>
             )}
           </div>
 
@@ -383,7 +406,7 @@ export default function ItemForm({
         </div>
 
         {/* Preview */}
-        <aside className="flex flex-col gap-3" aria-label="Preview">
+        <aside className="hidden flex-col gap-3 lg:flex" aria-label="Preview">
           <span className={label}>Preview</span>
           <div className="flex flex-col gap-2.5 border border-rule bg-[#f9f7f2] p-4">
             <CoverArt key={form.cover_url || "none"} item={previewItem} sizes="200px" />
@@ -405,9 +428,13 @@ export default function ItemForm({
         </aside>
       </section>
 
-      {/* Footer */}
+      {/* Phones: room so the last fields scroll clear of the sticky save bar. */}
+      <div aria-hidden="true" className="h-40 md:hidden" />
+
+      {/* Footer. Phones: a sticky save bar (with any warning above the buttons). */}
+      <div className="max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-30 max-md:border-t-2 max-md:border-ink max-md:bg-paper max-md:px-[max(1rem,env(safe-area-inset-left))] max-md:pt-2.5 max-md:pb-[calc(10px+env(safe-area-inset-bottom))]">
       {duplicate ? (
-        <div role="alert" className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 border-2 border-signal px-4 py-3">
+        <div role="alert" className="flex flex-wrap items-center gap-x-5 gap-y-1 border-2 border-signal px-3 py-2 md:mt-8 md:gap-y-2 md:px-4 md:py-3">
           <span className="font-semibold">{duplicate.message}</span>
           <button
             type="button"
@@ -422,20 +449,26 @@ export default function ItemForm({
         </div>
       ) : null}
       {failure ? (
-        <p role="alert" className="mt-6 text-sm text-signal">
+        <p role="alert" className="pb-1 text-sm text-signal md:mt-6 md:pb-0">
           {failure}
         </p>
       ) : null}
       {Object.keys(errors).length ? (
-        <p role="alert" className="mt-6 text-sm text-signal">
+        <p role="alert" className="pb-1 text-sm text-signal md:mt-6 md:pb-0">
           Check the highlighted fields.
         </p>
       ) : null}
 
-      <div className="mt-8 flex flex-wrap items-center justify-end gap-3.5 border-t-2 border-ink pt-4">
+      {/* Phones: what this will save as. */}
+      <div className="flex justify-between gap-3 pb-2 font-catalog text-[11px] text-muted md:hidden">
+        <span>{previewNo ? (editing ? previewNo : `Saves as ${previewNo}`) : ""}</span>
+        <span className="truncate">{cardMeta(previewItem)}</span>
+      </div>
+
+      <div className="flex items-center gap-2 md:mt-8 md:flex-wrap md:justify-end md:gap-3.5 md:border-t-2 md:border-ink md:pt-4">
         <Link
-          href={editing ? `/item/${form.id}` : "/admin/manage"}
-          className="mr-auto inline-flex min-h-11 items-center font-medium underline underline-offset-4"
+          href={cancelHref}
+          className="mr-auto hidden min-h-11 items-center font-medium underline underline-offset-4 md:inline-flex"
         >
           Cancel
         </Link>
@@ -448,19 +481,21 @@ export default function ItemForm({
             type="button"
             disabled={saving}
             onClick={() => save("another")}
-            className="h-12 border border-ink px-[18px] font-semibold hover:bg-ink/5 disabled:opacity-60"
+            className="h-12 flex-1 border border-ink px-3 font-semibold hover:bg-ink/5 disabled:opacity-60 md:flex-none md:px-[18px]"
           >
-            Save and add another
+            <span className="md:hidden">Save + another</span>
+            <span className="hidden md:inline">Save and add another</span>
           </button>
         )}
         <button
           type="button"
           disabled={saving}
           onClick={() => save("view")}
-          className="h-12 bg-ink px-[22px] font-semibold text-paper hover:bg-signal disabled:opacity-60"
+          className="h-12 flex-1 bg-ink px-3 font-semibold text-paper hover:bg-signal disabled:opacity-60 md:flex-none md:px-[22px]"
         >
           {saving ? "Saving…" : editing ? "Save changes" : "Save to catalogue"}
         </button>
+      </div>
       </div>
     </div>
   );
@@ -529,7 +564,7 @@ function FactRows({ type, form, label: recordLabel, coverStatus }) {
 
 function FactInputs({ type, form, set, errors, onFindCover, coverStatus }) {
   return (
-    <div className="grid grid-cols-1 gap-x-6 gap-y-3.5 border-t border-rule pt-3 sm:grid-cols-2">
+    <div className="grid grid-cols-2 gap-x-4 gap-y-3.5 border-t border-rule pt-3 md:gap-x-6">
       {type === "music" ? (
         <>
           <Field name="artist" label="Artist *" form={form} set={set} errors={errors} />
@@ -539,9 +574,9 @@ function FactInputs({ type, form, set, errors, onFindCover, coverStatus }) {
         </>
       ) : (
         <>
-          <Field name="title" label="Title *" form={form} set={set} errors={errors} className="sm:col-span-2" />
+          <Field name="title" label="Title *" form={form} set={set} errors={errors} className="col-span-2" />
           {type === "video" ? (
-            <fieldset className="flex flex-col gap-1 sm:col-span-2">
+            <fieldset className="col-span-2 flex flex-col gap-1">
               <legend className={label}>Type</legend>
               <div className="flex gap-6">
                 {[
@@ -581,7 +616,7 @@ function FactInputs({ type, form, set, errors, onFindCover, coverStatus }) {
           ) : null}
         </>
       )}
-      <div className="flex items-end gap-3 sm:col-span-2">
+      <div className="col-span-2 flex items-end gap-3">
         <Field
           name="cover_url"
           label={type === "video" ? "Poster image link" : "Cover image link"}
@@ -646,14 +681,14 @@ function YourCopy({ type, form, set, errors, suggested, locations }) {
           aria-invalid={!!errors[errKey]}
           id={`f-${errKey}`}
           tabIndex={-1}
-          className={`flex flex-wrap self-start pt-px pl-px ${errors[errKey] ? "outline outline-1 outline-signal" : ""}`}
+          className={`flex flex-wrap self-start pt-px pl-px max-md:grid max-md:grid-cols-3 max-md:self-stretch ${errors[errKey] ? "outline outline-1 outline-signal" : ""}`}
         >
           {options.map((o) => {
             const on = isOn(o);
             return (
               <Fragment key={o}>
               {/* Consoles on one row, tabletop on the next. */}
-              {isGame && o === TABLETOP_PLATFORMS[0] ? <span aria-hidden="true" className="basis-full" /> : null}
+              {isGame && o === TABLETOP_PLATFORMS[0] ? <span aria-hidden="true" className="basis-full max-md:col-span-3" /> : null}
               <button
                 key={o}
                 type="button"
@@ -680,53 +715,54 @@ function YourCopy({ type, form, set, errors, suggested, locations }) {
         <FieldError name={errKey} errors={errors} />
       </div>
 
-      <div className="grid grid-cols-1 gap-x-6 gap-y-3.5 sm:grid-cols-2">
+      {/* Two columns on phones too; dates, editions, shops and links span both. */}
+      <div className="grid grid-cols-2 gap-x-4 gap-y-3.5 md:gap-x-6">
         {type === "music" ? (
           <>
-            <Field name="edition" label="Pressing" form={form} set={set} errors={errors} placeholder="e.g. Mono reissue" />
+            <Field name="edition" className="max-sm:col-span-2" label="Pressing" form={form} set={set} errors={errors} placeholder="e.g. Mono reissue" />
             <Field name="quantity" label="Copies" form={form} set={set} errors={errors} inputMode="numeric" />
             <SelectField name="media_grade" label="Media grade" form={form} set={set} options={["", ...GRADES]} />
             <SelectField name="sleeve_grade" label="Sleeve grade" form={form} set={set} options={["", ...GRADES]} />
             <LocationField form={form} set={set} errors={errors} locations={locations} />
-            <Field name="acquired_on" label="Acquired on" type="date" form={form} set={set} errors={errors} />
+            <Field name="acquired_on" className="max-sm:col-span-2" label="Acquired on" type="date" form={form} set={set} errors={errors} />
             <Field name="price_paid" label="Price paid" form={form} set={set} errors={errors} inputMode="decimal" placeholder="$" />
-            <Field name="purchased_from" label="Purchased from" form={form} set={set} errors={errors} placeholder="Shop, website, seller" />
-            <Field name="spotify_url" label="Spotify link" type="url" form={form} set={set} errors={errors} placeholder="https://open.spotify.com/…" />
+            <Field name="purchased_from" className="max-sm:col-span-2" label="Purchased from" form={form} set={set} errors={errors} placeholder="Shop, website, seller" />
+            <Field name="spotify_url" className="max-sm:col-span-2" label="Spotify link" type="url" form={form} set={set} errors={errors} placeholder="https://open.spotify.com/…" />
           </>
         ) : type === "video" ? (
           <>
             <LabelField form={form} set={set} errors={errors} label="Label / distributor" placeholder="Criterion Collection, GKIDS, Arrow…" options={VIDEO_LABELS} />
             <Field name="spine_number" label="Spine no." form={form} set={set} errors={errors} inputMode="numeric" placeholder={/criterion/i.test(form.label) ? "e.g. 1234" : "If the label numbers its releases"} />
-            <Field name="edition" label="Edition" form={form} set={set} errors={errors} placeholder="Steelbook, 4K restoration…" />
+            <Field name="edition" className="max-sm:col-span-2" label="Edition" form={form} set={set} errors={errors} placeholder="Steelbook, 4K restoration…" />
             <Field name="disc_count" label="Discs" form={form} set={set} errors={errors} inputMode="numeric" />
             <Field name="hdr" label="HDR" form={form} set={set} errors={errors} placeholder="Dolby Vision, HDR10" />
             <Field name="audio" label="Audio" form={form} set={set} errors={errors} placeholder="Dolby Atmos" />
             <Field name="region" label="Region" form={form} set={set} errors={errors} placeholder="Free / A / B" />
             <ConditionField form={form} set={set} errors={errors} placeholder="Sealed, Like new…" />
             <LocationField form={form} set={set} errors={errors} locations={locations} />
-            <Field name="acquired_on" label="Acquired on" type="date" form={form} set={set} errors={errors} />
+            <Field name="acquired_on" className="max-sm:col-span-2" label="Acquired on" type="date" form={form} set={set} errors={errors} />
             <Field name="price_paid" label="Price paid" form={form} set={set} errors={errors} inputMode="decimal" placeholder="$" />
-            <Field name="purchased_from" label="Purchased from" form={form} set={set} errors={errors} placeholder="Shop, website, seller" />
+            <Field name="purchased_from" className="max-sm:col-span-2" label="Purchased from" form={form} set={set} errors={errors} placeholder="Shop, website, seller" />
           </>
         ) : type === "print" ? (
           <>
             <LabelField form={form} set={set} errors={errors} label="Publisher" placeholder="Viz Media, Penguin, Image…" options={PRINT_PUBLISHERS} />
             <Field name="issue" label="Issue / volume" form={form} set={set} errors={errors} placeholder="#12, Vol. 3" />
             <Field name="isbn" label="ISBN" form={form} set={set} errors={errors} inputMode="numeric" placeholder="978…" />
-            <Field name="edition" label="Edition" form={form} set={set} errors={errors} placeholder="First edition, 2nd printing…" />
+            <Field name="edition" className="max-sm:col-span-2" label="Edition" form={form} set={set} errors={errors} placeholder="First edition, 2nd printing…" />
             <Field name="quantity" label="Copies" form={form} set={set} errors={errors} inputMode="numeric" />
             <ConditionField form={form} set={set} errors={errors} placeholder="Like new, Good, CGC 9.8…" />
             <LocationField form={form} set={set} errors={errors} locations={locations} />
-            <Field name="acquired_on" label="Acquired on" type="date" form={form} set={set} errors={errors} />
+            <Field name="acquired_on" className="max-sm:col-span-2" label="Acquired on" type="date" form={form} set={set} errors={errors} />
             <Field name="price_paid" label="Price paid" form={form} set={set} errors={errors} inputMode="decimal" placeholder="$" />
-            <Field name="purchased_from" label="Purchased from" form={form} set={set} errors={errors} placeholder="Shop, website, seller" />
+            <Field name="purchased_from" className="max-sm:col-span-2" label="Purchased from" form={form} set={set} errors={errors} placeholder="Shop, website, seller" />
           </>
         ) : (
           <>
             {isTabletop(form) ? (
               <LabelField form={form} set={set} errors={errors} label="Publisher" placeholder="Stonemaier, Asmodee…" options={TABLETOP_PUBLISHERS} />
             ) : null}
-            <Field name="edition" label="Edition" form={form} set={set} errors={errors} placeholder={isTabletop(form) ? "Kickstarter, Deluxe, 2nd edition…" : "Standard, Collector's…"} />
+            <Field name="edition" className="max-sm:col-span-2" label="Edition" form={form} set={set} errors={errors} placeholder={isTabletop(form) ? "Kickstarter, Deluxe, 2nd edition…" : "Standard, Collector's…"} />
             <SelectField
               name="play_status"
               label="Status"
@@ -736,9 +772,9 @@ function YourCopy({ type, form, set, errors, suggested, locations }) {
             />
             <ConditionField form={form} set={set} errors={errors} placeholder="Sealed, Good…" />
             <LocationField form={form} set={set} errors={errors} locations={locations} />
-            <Field name="acquired_on" label="Acquired on" type="date" form={form} set={set} errors={errors} />
+            <Field name="acquired_on" className="max-sm:col-span-2" label="Acquired on" type="date" form={form} set={set} errors={errors} />
             <Field name="price_paid" label="Price paid" form={form} set={set} errors={errors} inputMode="decimal" placeholder="$" />
-            <Field name="purchased_from" label="Purchased from" form={form} set={set} errors={errors} placeholder="Shop, website, seller" />
+            <Field name="purchased_from" className="max-sm:col-span-2" label="Purchased from" form={form} set={set} errors={errors} placeholder="Shop, website, seller" />
           </>
         )}
         <Field name="lent_to" label="Lent to" form={form} set={set} errors={errors} placeholder="Name, if it's out" />
@@ -759,7 +795,7 @@ function YourCopy({ type, form, set, errors, suggested, locations }) {
                   ? "Sleeved, expansions included, missing pieces…"
                   : "Where you found it, what's in the case…"
           }
-          className="resize-y border-0 border-b border-ink bg-transparent py-1.5 text-[15px] text-ink outline-none focus-visible:border-b-2"
+          className="resize-y border-0 border-b border-ink bg-transparent py-1.5 text-base text-ink outline-none md:text-[15px] focus-visible:border-b-2"
         />
       </label>
 
@@ -1023,7 +1059,7 @@ function SelectField({ name, label: text, form, set, options }) {
         id={id}
         value={form[name] ?? ""}
         onChange={(e) => set({ [name]: e.target.value })}
-        className="h-10 w-full cursor-pointer border-0 border-b border-ink bg-transparent p-0 text-[15px] text-ink outline-none"
+        className="h-10 w-full cursor-pointer border-0 border-b border-ink bg-transparent p-0 text-base text-ink outline-none md:text-[15px]"
       >
         {values.map((o) => (
           <option key={o.value || "none"} value={o.value}>

@@ -1,6 +1,12 @@
 import Link from "next/link";
 import { signOut } from "@/app/auth-actions";
 import HeaderNav from "./HeaderNav";
+import SearchButton from "./SearchButton";
+
+// Phones: a 60px bar (logo, search, +). Text nav, Add, Settings and Sign out from md up.
+// Pages with their own phone top bar (detail, Add/Edit) hide this one below md via
+// [data-mobile-topbar] (see globals.css).
+const HEADER = "site-header flex min-h-[60px] flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b-2 border-ink pb-2 md:min-h-0 md:pb-3.5";
 
 export default function SiteHeader({ signedIn = false }) {
   const logo = (
@@ -13,7 +19,7 @@ export default function SiteHeader({ signedIn = false }) {
 
   if (!signedIn) {
     return (
-      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b-2 border-ink pb-3.5">
+      <header className={HEADER}>
         {logo}
         <span className="flex items-center gap-2 font-catalog text-xs text-muted">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
@@ -27,26 +33,38 @@ export default function SiteHeader({ signedIn = false }) {
   }
 
   return (
-    <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b-2 border-ink pb-3.5">
-      <div className="flex items-center gap-5 sm:gap-7">
+    <header className={HEADER}>
+      <div className="flex items-center gap-7">
         {logo}
-        <HeaderNav />
+        <div className="hidden md:block">
+          <HeaderNav />
+        </div>
       </div>
-      <div className="flex items-center gap-4 sm:gap-[18px]">
+      {/* Phones */}
+      <div className="flex items-center gap-1.5 md:hidden">
+        <SearchButton />
         <Link
           href="/admin/new"
           aria-label="Add to catalogue"
-          className="inline-flex h-10 items-center bg-ink px-3.5 text-sm font-semibold text-paper hover:bg-signal sm:px-4"
+          className="flex h-11 w-11 items-center justify-center bg-ink text-paper hover:bg-signal hover:text-paper"
         >
-          {/* Short label on phones keeps the header on one line. */}
-          <span className="sm:hidden">Add</span>
-          <span className="hidden sm:inline">Add to catalogue</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </Link>
+      </div>
+      {/* md and up: unchanged desktop header */}
+      <div className="hidden items-center gap-[18px] md:flex">
+        <Link
+          href="/admin/new"
+          className="inline-flex h-10 items-center bg-ink px-4 text-sm font-semibold text-paper hover:bg-signal hover:text-paper"
+        >
+          Add to catalogue
         </Link>
         <Link href="/settings" className="inline-flex min-h-11 items-center font-medium">
           Settings
         </Link>
-        {/* On phones, Sign out lives on the Settings page to keep the header on one line. */}
-        <form action={signOut} className="hidden sm:block">
+        <form action={signOut}>
           <button type="submit" className="inline-flex min-h-11 items-center font-medium hover:text-signal">
             Sign out
           </button>

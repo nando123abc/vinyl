@@ -16,7 +16,7 @@ export default async function SetupPage({ searchParams }) {
 
   return (
     <main>
-      <section className="flex flex-col gap-3 pt-10 pb-8">
+      <section className="flex flex-col gap-3 pt-6 pb-6 md:pt-10 md:pb-8">
         <span className="font-catalog text-xs text-muted">Welcome to your vault</span>
         <h1 className="text-[clamp(44px,8vw,80px)] leading-[0.9] font-extrabold tracking-[-0.055em]">What do you collect?</h1>
         <p className="max-w-[560px] text-lg text-[#4a463f]">

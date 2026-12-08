@@ -4,10 +4,10 @@ import { letterAnchorId } from "./AlphaBar";
 import { cardMeta, displayCreator, displayTitle, indexLetter } from "@/lib/media";
 
 const GRID_CLASS = {
-  music: "grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 md:gap-x-7 md:gap-y-10 lg:grid-cols-4",
-  video: "grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:gap-x-6 md:gap-y-10 lg:grid-cols-5",
-  print: "grid-cols-2 items-end gap-x-4 gap-y-8 sm:grid-cols-3 md:gap-x-6 md:gap-y-10 lg:grid-cols-5",
-  game: "grid-cols-2 items-end gap-x-5 gap-y-8 sm:grid-cols-3 md:gap-x-7 md:gap-y-10 lg:grid-cols-5",
+  music: "grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 md:gap-x-7 md:gap-y-10 lg:grid-cols-4",
+  video: "grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 md:gap-x-6 md:gap-y-10 lg:grid-cols-5",
+  print: "grid-cols-2 items-end gap-x-3 gap-y-6 sm:grid-cols-3 md:gap-x-6 md:gap-y-10 lg:grid-cols-5",
+  game: "grid-cols-2 items-end gap-x-3 gap-y-6 sm:grid-cols-3 md:gap-x-7 md:gap-y-10 lg:grid-cols-5",
 };
 
 const CREATOR_HEADING = { music: "Artist", video: "Director / Series", game: "Studio / Publisher", print: "Author" };
@@ -32,7 +32,7 @@ export default function MediaGrid({ category, items, catNumbers, view, anchorLet
 
   if (view === "index") {
     return (
-      <div className="pt-6">
+      <div className={`pt-6 ${anchorLetters ? "max-md:pr-4" : ""}`}>
         <table className="w-full border-collapse text-left">
           <caption className="sr-only">Catalogue index</caption>
           <thead className="font-catalog text-[11px] text-muted">
@@ -66,7 +66,8 @@ export default function MediaGrid({ category, items, catNumbers, view, anchorLet
   }
 
   return (
-    <section aria-label="Catalogue" className={`grid pt-6 md:pt-8 ${GRID_CLASS[category]}`}>
+    // With the A–Z rail on phones, leave room on the right so it doesn't cover the covers.
+    <section aria-label="Catalogue" className={`grid pt-[18px] md:pt-8 ${anchorLetters ? "max-md:pr-4" : ""} ${GRID_CLASS[category]}`}>
       {items.map((r, i) => (
         <MediaCard key={r.id} item={r} catNo={catNumbers.get(r.id)} eager={i < 5} anchorId={anchorFor(r)} />
       ))}

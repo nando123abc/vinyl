@@ -23,13 +23,13 @@ export default function MediaCard({ item, catNo, eager = false, anchorId }) {
   const href = itemHref(item);
 
   return (
-    <article id={anchorId} className="flex scroll-mt-6 flex-col gap-3">
+    <article id={anchorId} className="flex scroll-mt-6 flex-col gap-2 md:gap-3">
       {/* The title is the accessible link; the cover is a duplicate mouse target. */}
       <Link href={href} tabIndex={-1} aria-hidden="true" className="block">
         <CoverArt item={item} sizes={type === "music" ? SIZES.music : SIZES.other} eager={eager} />
       </Link>
 
-      <div className="flex justify-between gap-3 border-t border-rule pt-2 font-catalog text-[11px] text-muted">
+      <div className="flex justify-between gap-1.5 border-t border-rule pt-1.5 font-catalog text-[10px] text-muted md:gap-3 md:pt-2 md:text-[11px]">
         <span className="shrink-0">{catNo}</span>
         <span className={`truncate ${type === "video" && /\b4K UHD\b/.test(item.format || "") ? "text-signal" : ""}`}>
           {cardMeta(item)}
@@ -37,10 +37,10 @@ export default function MediaCard({ item, catNo, eager = false, anchorId }) {
       </div>
 
       <div className="-mt-1 flex flex-col gap-0.5">
-        <h3 className={`font-bold tracking-[-0.015em] leading-[1.2] ${type === "music" ? "text-[17px]" : "text-base"}`}>
+        <h3 className={`text-[14px] font-bold tracking-[-0.015em] leading-[1.2] ${type === "music" ? "md:text-[17px]" : "md:text-base"}`}>
           <Link href={href}>{title}</Link>
         </h3>
-        <p className={`text-[#4a463f] ${type === "music" ? "" : "text-sm"}`}>{cardSubtitle(item)}</p>
+        <p className={`text-xs text-[#4a463f] ${type === "music" ? "md:text-[15px]" : "md:text-sm"}`}>{cardSubtitle(item)}</p>
         <CopyTags item={item} />
         {type === "game" ? <StatusChip status={playStatusOf(item)} /> : null}
       </div>

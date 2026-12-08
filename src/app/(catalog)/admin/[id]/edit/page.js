@@ -24,7 +24,7 @@ export default async function EditPage({ params }) {
 
   return (
     <main>
-      <section className="flex flex-col gap-2 pt-9 pb-6">
+      <section className="hidden flex-col gap-2 pt-9 pb-6 md:flex">
         <nav aria-label="Breadcrumb" className="font-catalog text-xs text-muted">
           <Link href="/admin/manage" className="underline-offset-4 hover:underline">
             Manage

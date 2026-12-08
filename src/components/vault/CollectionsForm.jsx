@@ -34,7 +34,7 @@ export default function CollectionsForm({ initial = ["music", "video", "game", "
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-5">
-      <fieldset className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <fieldset className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <legend className="sr-only">Collections</legend>
         {OPTIONS.map((o) => {
           const on = selected.includes(o.id);
@@ -44,12 +44,12 @@ export default function CollectionsForm({ initial = ["music", "video", "game", "
               type="button"
               aria-pressed={on}
               onClick={() => toggle(o.id)}
-              className={`flex min-h-32 flex-col justify-between border-2 p-5 text-left ${
+              className={`flex min-h-28 flex-col justify-between gap-3 border-2 p-4 text-left sm:min-h-32 sm:p-5 ${
                 on ? "border-ink bg-ink text-paper" : "border-rule hover:border-ink"
               }`}
             >
               <span className="flex items-start justify-between gap-3">
-                <span className="text-[40px] leading-[0.95] font-extrabold tracking-[-0.05em]">{o.label}</span>
+                <span className="text-[30px] leading-[0.95] font-extrabold tracking-[-0.05em] sm:text-[40px]">{o.label}</span>
                 <span aria-hidden="true" className="font-catalog text-xs">
                   {on ? "✓ On" : "Off"}
                 </span>
@@ -70,7 +70,7 @@ export default function CollectionsForm({ initial = ["music", "video", "game", "
       <button
         type="submit"
         disabled={pending}
-        className="h-12 self-start bg-ink px-[22px] font-semibold text-paper hover:bg-signal disabled:opacity-60"
+        className="h-12 w-full bg-ink px-[22px] font-semibold text-paper hover:bg-signal disabled:opacity-60 sm:w-auto sm:self-start"
       >
         {pending ? "Saving…" : submitLabel}
       </button>

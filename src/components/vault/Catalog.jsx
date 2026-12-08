@@ -6,6 +6,7 @@ import FilterBar from "./FilterBar";
 import AlphaBar from "./AlphaBar";
 import MediaGrid from "./MediaGrid";
 import Wishlist from "./Wishlist";
+import { OPEN_SEARCH_EVENT } from "./SearchButton";
 import { CATEGORIES, catalogNumbers } from "@/lib/media";
 import {
   DEFAULT_SORT,
@@ -26,7 +27,7 @@ const EMPTY_COPY = {
   print: "No books, comics or magazines catalogued yet.",
 };
 
-export default function Catalog({ initialRecords = [], initialControls = {}, enabledTypes = ["music", "video", "game", "print"] }) {
+export default function Catalog({ initialRecords = [], initialControls = {}, initialSearchOpen = false, enabledTypes = ["music", "video", "game", "print"] }) {
   const [controls, setControls] = useState(() => ({
     c: enabledTypes[0] || "music",
     q: "",
@@ -44,6 +45,19 @@ export default function Catalog({ initialRecords = [], initialControls = {}, ena
   }));
 
   const update = (patch) => setControls((prev) => ({ ...prev, ...patch }));
+
+  // Phones: search lives behind the top-bar icon (or ?search=1 from another page).
+  const [searchOpen, setSearchOpen] = useState(initialSearchOpen);
+  useEffect(() => {
+    const focus = () => requestAnimationFrame(() => document.getElementById("catalog-search")?.focus());
+    const open = () => {
+      setSearchOpen((v) => !v);
+      focus();
+    };
+    if (initialSearchOpen) focus();
+    window.addEventListener(OPEN_SEARCH_EVENT, open);
+    return () => window.removeEventListener(OPEN_SEARCH_EVENT, open);
+  }, [initialSearchOpen]);
 
   // Category-specific filters don't carry across tabs; search, sort and view do.
   const selectCategory = (c) =>
@@ -110,7 +124,7 @@ export default function Catalog({ initialRecords = [], initialControls = {}, ena
       />
 
       <div id={panelId} role="tabpanel" aria-labelledby={`catalog-tab-${category}`}>
-        <FilterBar category={category} controls={controls} items={inCategory} onChange={update} />
+        <FilterBar category={category} controls={controls} items={inCategory} onChange={update} searchOpen={searchOpen} />
 
         {showAlphaBar ? <AlphaBar items={visible} /> : null}
 

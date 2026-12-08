@@ -35,9 +35,14 @@ export default function ManageTable({ rows, numbers, initialParams, enabledTypes
   const [status, setStatus] = useState(null); // { type, text }
   const [pending, startTransition] = useTransition();
   const [locationDraft, setLocationDraft] = useState(null); // null = closed
+  const [sheetOpen, setSheetOpen] = useState(false); // phones: Filter · Sort sheet
+  const [phoneCount, setPhoneCount] = useState(PAGE_SIZE); // phones: "Load more" instead of pages
   const numberMap = useMemo(() => new Map(Object.entries(numbers)), [numbers]);
 
-  const update = (patch) => setParams((p) => ({ ...p, page: 1, ...patch }));
+  const update = (patch) => {
+    setParams((p) => ({ ...p, page: 1, ...patch }));
+    setPhoneCount(PAGE_SIZE);
+  };
 
   // Keep the URL in sync (shareable, and the dashboard links in with ?view=attention&todo=…).
   useEffect(() => {
@@ -55,6 +60,7 @@ export default function ManageTable({ rows, numbers, initialParams, enabledTypes
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const page = Math.min(params.page, pages);
   const pageRows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const phoneRows = filtered.slice(0, phoneCount);
 
   const formats = distinctValues(inViewOnly, formatsOf);
   const labels = distinctValues(inViewOnly, (r) => r.label);
@@ -110,18 +116,54 @@ export default function ManageTable({ rows, numbers, initialParams, enabledTypes
 
   const viewQuery = manageParamsToSearch({ ...params, page: 1, sort: "updated" });
 
+  const dropdowns = (
+    <>
+        {params.view === "attention" ? (
+        <MonoSelect
+          label="Issue"
+          value={params.todo}
+          onChange={(todo) => update({ todo })}
+          options={[{ value: "", label: "Any" }, ...Object.entries(TODO_FILTERS).map(([id, t]) => ({ value: id, label: t.label }))]}
+        />
+      ) : null}
+      <MonoSelect label="Format" value={params.format} onChange={(format) => update({ format })} options={[{ value: "", label: "Any" }, ...formats.map((f) => ({ value: f, label: f }))]} />
+      <MonoSelect
+        label="Location"
+        value={params.location}
+        onChange={(loc) => update({ location: loc })}
+        options={[{ value: "", label: "Any" }, { value: NOT_SET, label: "Not set" }, ...locations.map((l) => ({ value: l, label: l }))]}
+      />
+      {labels.length || params.label ? (
+        <MonoSelect
+          label="Label"
+          value={params.label}
+          onChange={(l) => update({ label: l })}
+          options={[{ value: "", label: "Any" }, { value: NOT_SET, label: "Not set" }, ...labels.map((l) => ({ value: l, label: l }))]}
+        />
+      ) : null}
+      <MonoSelect
+        label="Condition"
+        value={params.condition}
+        onChange={(condition) => update({ condition })}
+        options={[{ value: "", label: "Any" }, { value: NOT_SET, label: "Not set" }, ...conditions.map((c) => ({ value: c, label: c }))]}
+      />
+      <MonoSelect label="Sort" value={params.sort} onChange={(sort) => update({ sort })} options={SORTS.map((s) => ({ value: s.id, label: s.label }))} />
+    </>
+  );
+
   return (
     <>
-      <section className="flex flex-wrap items-end justify-between gap-5 pt-10 pb-6">
+      <section className="flex flex-wrap items-end justify-between gap-4 pt-6 pb-4 md:gap-5 md:pt-10 md:pb-6">
         <div className="flex flex-col gap-2">
           <span className="font-catalog text-xs text-muted">Admin</span>
           <h1 className="text-[clamp(52px,9vw,80px)] leading-[0.9] font-extrabold tracking-[-0.055em]">Manage</h1>
         </div>
         <div className="flex flex-wrap gap-2.5">
           <ExportMenu totalAll={rows.length} totalView={filtered.length} viewQuery={viewQuery} />
+          {/* Phones add from the top-bar "+". */}
           <Link
             href="/admin/new"
-            className="inline-flex h-11 items-center bg-ink px-[18px] text-sm font-semibold text-paper hover:bg-signal hover:text-paper"
+            className="hidden h-11 items-center bg-ink px-[18px] text-sm font-semibold text-paper hover:bg-signal hover:text-paper md:inline-flex"
           >
             + Add to catalogue
           </Link>
@@ -146,7 +188,8 @@ export default function ManageTable({ rows, numbers, initialParams, enabledTypes
             </button>
           ))}
         </div>
-        <label className="flex h-11 min-w-0 items-center gap-2 border-b border-ink lg:ml-auto lg:h-9 lg:w-[260px]">
+        <div className="flex items-center gap-3 lg:ml-auto">
+        <label className="flex h-11 min-w-0 flex-1 items-center gap-2 border-b border-ink lg:h-9 lg:w-[260px] lg:flex-none">
           <span className="sr-only">Search</span>
           <input
             type="search"
@@ -160,41 +203,26 @@ export default function ManageTable({ rows, numbers, initialParams, enabledTypes
             <path d="M20 20l-4-4" />
           </svg>
         </label>
+        <button
+          type="button"
+          onClick={() => setSheetOpen(true)}
+          aria-haspopup="dialog"
+          className="h-11 shrink-0 border border-ink px-3 font-catalog text-xs md:hidden"
+        >
+          Filter · Sort
+        </button>
+        </div>
       </div>
 
-      {/* Dropdowns */}
-      <div className="flex flex-wrap items-center gap-x-[18px] gap-y-1 py-1.5 font-catalog text-xs text-[#3a3731]">
-        {params.view === "attention" ? (
-          <MonoSelect
-            label="Issue"
-            value={params.todo}
-            onChange={(todo) => update({ todo })}
-            options={[{ value: "", label: "Any" }, ...Object.entries(TODO_FILTERS).map(([id, t]) => ({ value: id, label: t.label }))]}
-          />
-        ) : null}
-        <MonoSelect label="Format" value={params.format} onChange={(format) => update({ format })} options={[{ value: "", label: "Any" }, ...formats.map((f) => ({ value: f, label: f }))]} />
-        <MonoSelect
-          label="Location"
-          value={params.location}
-          onChange={(loc) => update({ location: loc })}
-          options={[{ value: "", label: "Any" }, { value: NOT_SET, label: "Not set" }, ...locations.map((l) => ({ value: l, label: l }))]}
-        />
-        {labels.length || params.label ? (
-          <MonoSelect
-            label="Label"
-            value={params.label}
-            onChange={(l) => update({ label: l })}
-            options={[{ value: "", label: "Any" }, { value: NOT_SET, label: "Not set" }, ...labels.map((l) => ({ value: l, label: l }))]}
-          />
-        ) : null}
-        <MonoSelect
-          label="Condition"
-          value={params.condition}
-          onChange={(condition) => update({ condition })}
-          options={[{ value: "", label: "Any" }, { value: NOT_SET, label: "Not set" }, ...conditions.map((c) => ({ value: c, label: c }))]}
-        />
-        <MonoSelect label="Sort" value={params.sort} onChange={(sort) => update({ sort })} options={SORTS.map((s) => ({ value: s.id, label: s.label }))} />
+      {/* Dropdowns: a row from md up; on phones they live in the Filter · Sort sheet. */}
+      <div className="hidden flex-wrap items-center gap-x-[18px] gap-y-1 py-1.5 font-catalog text-xs text-[#3a3731] md:flex">
+        {dropdowns}
       </div>
+      {sheetOpen ? (
+        <FilterSheet onClose={() => setSheetOpen(false)} count={filtered.length}>
+          {dropdowns}
+        </FilterSheet>
+      ) : null}
 
       {status ? (
         <p role={status.type === "error" ? "alert" : "status"} className={`py-2 text-sm ${status.type === "error" ? "text-signal" : ""}`}>
@@ -204,7 +232,7 @@ export default function ManageTable({ rows, numbers, initialParams, enabledTypes
 
       {/* Bulk bar */}
       {selected.size > 0 ? (
-        <div role="region" aria-label="Bulk actions" className="flex flex-wrap items-center gap-x-[18px] gap-y-1 bg-ink px-4 py-2 text-paper">
+        <div role="region" aria-label="Bulk actions" className="hidden flex-wrap items-center gap-x-[18px] gap-y-1 bg-ink px-4 py-2 text-paper md:flex">
           <span className="font-bold">{selected.size} selected</span>
           <span aria-hidden="true" className="h-[18px] w-px bg-muted" />
           {locationDraft === null ? (
@@ -265,8 +293,58 @@ export default function ManageTable({ rows, numbers, initialParams, enabledTypes
         </div>
       ) : null}
 
-      {/* Table */}
-      <div className="overflow-x-auto" role="region" aria-label="Collection" tabIndex={0}>
+      {/* Phones: a list instead of the table, with "Load more" instead of page numbers. */}
+      <ul className="md:hidden" aria-label="Collection">
+        {phoneRows.length === 0 ? (
+          <li className="py-12 text-center text-muted">
+            Nothing matches. {rows.length === 0 ? <Link href="/admin/new" className="underline">Add your first item</Link> : null}
+          </li>
+        ) : (
+          phoneRows.map((r) => (
+            <PhoneRow key={r.id} r={r} number={numberMap.get(r.id)} checked={selected.has(r.id)} onToggle={() => toggle(r.id)} />
+          ))
+        )}
+      </ul>
+      {filtered.length > 0 ? (
+        <div className="flex flex-col items-center gap-2 py-4 font-catalog text-xs text-muted md:hidden">
+          <span>
+            Showing {phoneRows.length} of {filtered.length}
+          </span>
+          {phoneRows.length < filtered.length ? (
+            <button
+              type="button"
+              onClick={() => setPhoneCount((n) => n + PAGE_SIZE)}
+              className="h-11 w-full border border-ink font-liner text-sm font-semibold text-ink"
+            >
+              Load more
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      {selected.size > 0 ? (
+        <>
+          {/* Room so the last rows can scroll clear of the bulk bar. */}
+          <div aria-hidden="true" className="h-28 md:hidden" />
+          <PhoneBulkBar
+            count={selected.size}
+            pending={pending}
+            locationDraft={locationDraft}
+            setLocationDraft={setLocationDraft}
+            locations={distinctValues(rows, (r) => r.location)}
+            onApplyLocation={bulk.setLocation}
+            onFavourite={bulk.favourite}
+            onWishlist={bulk.wishlist}
+            onDelete={bulk.remove}
+            onClear={() => {
+              setSelected(new Set());
+              setLocationDraft(null);
+            }}
+          />
+        </>
+      ) : null}
+
+      {/* Table (md and up) */}
+      <div className="hidden overflow-x-auto md:block" role="region" aria-label="Collection" tabIndex={0}>
         <table className="w-full min-w-[1060px] border-collapse">
           <thead>
             <tr className="border-b border-ink text-left font-catalog text-[11px] text-muted">
@@ -323,7 +401,7 @@ export default function ManageTable({ rows, numbers, initialParams, enabledTypes
       </div>
 
       {/* Pagination */}
-      <nav aria-label="Pages" className="flex flex-wrap items-center justify-between gap-3 py-4 font-catalog text-xs text-muted">
+      <nav aria-label="Pages" className="hidden flex-wrap items-center justify-between gap-3 py-4 font-catalog text-xs text-muted md:flex">
         <span>
           {filtered.length === 0
             ? "No items"
@@ -429,6 +507,137 @@ function Row({ r, number, checked, onToggle, onDuplicate, onWishlist, onDelete }
         <RowMenu title={title} wish={!!r.is_wishlist} onDuplicate={onDuplicate} onWishlist={onWishlist} onDelete={onDelete} />
       </td>
     </tr>
+  );
+}
+
+/** Phone list row: checkbox, thumb, title, "No. · format", location / flags, chevron to Edit. */
+function PhoneRow({ r, number, checked, onToggle }) {
+  const type = mediaTypeOf(r);
+  const cover = normalizeCoverUrl(r.cover_url);
+  const title = displayTitle(r);
+  const flags = [r.is_favorite ? "♥" : null, r.lent_to ? "LENT" : null, r.is_wishlist ? "WISH" : null].filter(Boolean).join(" ");
+  return (
+    <li className={`flex items-center gap-3 border-b border-rule py-2.5 ${checked ? "-mx-4 bg-[#ebe6da] px-4" : ""}`}>
+      <label className="-ml-2 flex h-11 w-9 shrink-0 items-center justify-center">
+        <input type="checkbox" checked={checked} onChange={onToggle} aria-label={`Select ${title}`} className="h-[18px] w-[18px] accent-[#111]" />
+      </label>
+      <span
+        className={`relative block h-11 shrink-0 overflow-hidden ${cover ? "bg-[#3a3a32]" : "border border-dashed border-signal"}`}
+        style={{ width: THUMB_W[type] }}
+      >
+        {cover ? <Image src={cover} alt="" fill sizes="44px" className="object-cover" /> : null}
+      </span>
+      <Link href={`/admin/${r.id}/edit`} className="flex min-w-0 flex-1 items-center gap-2" aria-label={`Edit ${title}`}>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate font-bold">{title}</span>
+          <span className="truncate font-catalog text-[11px] text-muted">
+            {[number, [formatOf(r), r.edition].filter(Boolean).join(" · ")].filter(Boolean).join(" · ")}
+          </span>
+          <span className="truncate text-[13px]">
+            <span className={r.location ? "" : "text-signal"}>{r.location || "Not set"}</span>
+            {flags ? <span className="ml-2 font-catalog text-[11px] text-signal">{flags}</span> : null}
+          </span>
+        </span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true" className="shrink-0 text-muted">
+          <path d="M9 6l6 6-6 6" />
+        </svg>
+      </Link>
+    </li>
+  );
+}
+
+/** Phones: black bulk bar fixed right above the tab bar. */
+function PhoneBulkBar({ count, pending, locationDraft, setLocationDraft, locations, onApplyLocation, onFavourite, onWishlist, onDelete, onClear }) {
+  const btn = "h-11 border border-paper/30 text-sm font-medium disabled:opacity-60";
+  return (
+    <div
+      role="region"
+      aria-label="Bulk actions"
+      className="fixed inset-x-0 bottom-[calc(72px+env(safe-area-inset-bottom))] z-30 flex flex-col gap-2 bg-ink px-4 py-3 text-paper md:hidden"
+    >
+      <div className="flex items-center justify-between">
+        <span className="font-bold">{count} selected</span>
+        <button type="button" onClick={onClear} className="min-h-11 px-2 font-catalog text-[13px] text-rule">
+          Clear
+        </button>
+      </div>
+      {locationDraft === null ? (
+        <div className="grid grid-cols-4 gap-1.5">
+          <button type="button" className={btn} disabled={pending} onClick={() => setLocationDraft("")}>
+            Location
+          </button>
+          <button type="button" className={btn} disabled={pending} onClick={onFavourite}>
+            Favourite
+          </button>
+          <button type="button" className={btn} disabled={pending} onClick={onWishlist}>
+            Wishlist
+          </button>
+          <button type="button" className={`${btn} text-[#ff8a80]`} disabled={pending} onClick={onDelete}>
+            Delete
+          </button>
+        </div>
+      ) : (
+        <form
+          className="flex items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onApplyLocation();
+          }}
+        >
+          <input
+            autoFocus
+            value={locationDraft}
+            onChange={(e) => setLocationDraft(e.target.value)}
+            list="manage-locations-phone"
+            aria-label="Location"
+            placeholder="Shelf A · Row 2 (empty clears)"
+            className="h-11 min-w-0 flex-1 border-0 border-b border-paper bg-transparent text-base text-paper outline-none placeholder:text-rule"
+          />
+          <datalist id="manage-locations-phone">
+            {locations.map((l) => (
+              <option key={l} value={l} />
+            ))}
+          </datalist>
+          <button type="submit" className={`${btn} px-3`} disabled={pending}>
+            Apply
+          </button>
+          <button type="button" className="h-11 px-2 text-sm" onClick={() => setLocationDraft(null)}>
+            Cancel
+          </button>
+        </form>
+      )}
+    </div>
+  );
+}
+
+/** Phones: Filter · Sort as a bottom sheet. */
+function FilterSheet({ children, onClose, count }) {
+  useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal="true" aria-label="Filter and sort">
+      <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-ink/40" />
+      <div className="absolute inset-x-0 bottom-0 flex max-h-[80dvh] flex-col border-t-2 border-ink bg-paper pb-[env(safe-area-inset-bottom)]">
+        <div className="flex items-center justify-between border-b border-rule px-4 py-2">
+          <span className="text-lg font-extrabold tracking-[-0.02em]">Filter · Sort</span>
+          <button type="button" onClick={onClose} className="min-h-11 px-2 font-semibold underline underline-offset-4">
+            Done
+          </button>
+        </div>
+        {/* 16px text so iOS doesn't zoom when a select opens. */}
+        <div className="flex flex-col overflow-y-auto px-4 py-2 font-catalog text-base text-[#3a3731] [&>label]:min-h-12 [&>label]:justify-between [&>label]:border-b [&>label]:border-rule">
+          {children}
+        </div>
+        <div className="px-4 pt-2 pb-4">
+          <button type="button" onClick={onClose} className="h-12 w-full bg-ink font-liner font-semibold text-paper">
+            Show {count} item{count === 1 ? "" : "s"}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 

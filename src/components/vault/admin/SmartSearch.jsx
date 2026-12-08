@@ -148,7 +148,7 @@ export default function SmartSearch({ type, pickedKey, onPick, onManual, initial
               listRef.current?.querySelector("button")?.focus();
             }
           }}
-          placeholder={type === "music" ? "Album or artist…" : type === "video" ? "Film or series…" : "Game title…"}
+          placeholder={type === "music" ? "Album or artist…" : type === "video" ? "Film or series…" : type === "print" ? "Title, author or ISBN…" : "Game title…"}
           autoComplete="off"
           className="min-w-0 flex-1 bg-transparent text-[17px] font-semibold text-ink outline-none"
           aria-describedby="smart-search-status"
