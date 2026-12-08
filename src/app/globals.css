@@ -101,6 +101,21 @@ img, video, canvas, svg, iframe {
 }
 
 @layer components {
+  /* Dashboard "Hide amounts": dollar figures keep their width but show as $••• (screenshots). */
+  .money-hidden .money {
+    position: relative;
+    color: transparent !important;
+    user-select: none;
+  }
+  .money-hidden .money::after {
+    content: "$•••";
+    position: absolute;
+    top: 0;
+    left: 0;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+
   /* Big category tabs (Music · Video · Games) */
   .liner-tab {
     font-family: var(--font-inter-tight), system-ui, sans-serif;

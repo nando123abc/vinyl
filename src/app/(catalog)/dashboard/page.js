@@ -1,6 +1,8 @@
 import Link from "next/link";
 import Image from "next/image";
+import { cookies } from "next/headers";
 import MonthChart from "@/components/vault/dashboard/MonthChart";
+import HideMoneyToggle from "@/components/vault/dashboard/HideMoneyToggle";
 import { requireUser } from "@/lib/auth";
 import { requireSetup } from "@/lib/profile";
 import { listRecords } from "@/lib/records";
@@ -96,8 +98,15 @@ function dashHref(category, period) {
 
 const shortDate = (d) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
+/** A dollar figure that the "Hide amounts" toggle masks as $••• (see .money in globals.css). */
+function M({ children }) {
+  return <span className="money">{children}</span>;
+}
+
 export default async function DashboardPage({ searchParams }) {
   await requireUser("/dashboard");
+  // Same cookie the toggle writes, so a hidden dashboard renders hidden (no flash of figures).
+  const hideMoney = (await cookies()).get("vault_hide_money")?.value === "1";
   const { enabled_types: chosen } = await requireSetup("/dashboard");
   const sp = await searchParams;
   const category = chosen.includes(sp?.c) ? sp.c : "all";
@@ -168,7 +177,7 @@ export default async function DashboardPage({ searchParams }) {
   const coverById = new Map(rows.map((r) => [r.id, r.cover_url]));
 
   return (
-    <main className="tabular-nums">
+    <main id="vault-dashboard" className={`tabular-nums ${hideMoney ? "money-hidden" : ""}`}>
       {error ? (
         <div role="alert" className="mt-6 border border-signal px-4 py-3 text-sm text-signal">
           Dashboard data is temporarily unavailable: {error}
@@ -244,7 +253,9 @@ export default async function DashboardPage({ searchParams }) {
           <h2 id="spending-heading" className="text-[28px] font-extrabold tracking-[-0.03em]">
             Spending
           </h2>
-          <span className="font-catalog text-xs text-muted">
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-1 font-catalog text-xs text-muted">
+            <HideMoneyToggle initialHidden={hideMoney} />
+            <span>
             Prices recorded for {spend.pricedCount} of {spend.pricedCount + spend.unpricedCount} items
             {spend.unpricedCount ? (
               <>
@@ -254,15 +265,16 @@ export default async function DashboardPage({ searchParams }) {
                 </Link>
               </>
             ) : null}
+            </span>
           </span>
         </div>
 
         <div className="mt-4 grid grid-cols-2 border-t border-b border-rule md:grid-cols-4">
           {[
-            { label: period === "all" ? "Total spent" : selectedYear ? `Spent in ${selectedYear}` : "Spent in period", value: money(spend.total, { cents: false }) },
-            { label: `Spent in ${year}`, value: money(spend.spentThisYear, { cents: false }) },
-            { label: "Average per item", value: spend.average == null ? "—" : money(spend.average) },
-            { label: "On special copies", value: money(spend.special, { cents: false }) },
+            { label: period === "all" ? "Total spent" : selectedYear ? `Spent in ${selectedYear}` : "Spent in period", value: <M>{money(spend.total, { cents: false })}</M> },
+            { label: `Spent in ${year}`, value: <M>{money(spend.spentThisYear, { cents: false })}</M> },
+            { label: "Average per item", value: spend.average == null ? "—" : <M>{money(spend.average)}</M> },
+            { label: "On special copies", value: <M>{money(spend.special, { cents: false })}</M> },
           ].map((k, i) => (
             <div key={k.label} className={`flex flex-col gap-1.5 py-4 pr-5 ${KPI_CELL[i]}`}>
               <span className="font-catalog text-xs text-muted">{k.label}</span>
@@ -285,10 +297,12 @@ export default async function DashboardPage({ searchParams }) {
             )}
             {category === "all" && spend.byFormat.length ? (
               <span className="border-t border-rule pt-2 font-catalog text-[11px] text-muted">
-                {spend.byFormat
-                  .slice(0, 3)
-                  .map((f) => `${f.label} ${money(f.amount, { cents: false })}`)
-                  .join(" · ")}
+                {spend.byFormat.slice(0, 3).map((f, i) => (
+                  <span key={f.label}>
+                    {i ? " · " : ""}
+                    {f.label} <M>{money(f.amount, { cents: false })}</M>
+                  </span>
+                ))}
               </span>
             ) : null}
           </div>
@@ -306,7 +320,7 @@ export default async function DashboardPage({ searchParams }) {
                         <span className="w-4 shrink-0 font-catalog text-xs text-muted">{i + 1}</span>
                         <span className="truncate font-semibold">{r.title}</span>
                       </span>
-                      <span className="font-catalog text-xs">{money(r.amount)}</span>
+                      <span className="font-catalog text-xs"><M>{money(r.amount)}</M></span>
                     </Link>
                   </li>
                 ))}
@@ -326,7 +340,7 @@ export default async function DashboardPage({ searchParams }) {
                       <span className="w-4 shrink-0 font-catalog text-xs text-muted">{i + 1}</span>
                       <span className="truncate font-semibold">{st.label}</span>
                     </span>
-                    <span className="font-catalog text-xs">{money(st.amount, { cents: false })}</span>
+                    <span className="font-catalog text-xs"><M>{money(st.amount, { cents: false })}</M></span>
                   </li>
                 ))}
               </ol>
@@ -561,7 +575,7 @@ function MoneyBars({ rows, caption }) {
             <span className="h-2.5">
               <span className="block h-2.5 rounded-r-[3px] bg-ink" style={{ width: `${Math.max(2, Math.round((f.amount / max) * 100))}%` }} />
             </span>
-            <span className="text-right font-catalog text-xs">{money(f.amount, { cents: false })}</span>
+            <span className="text-right font-catalog text-xs"><M>{money(f.amount, { cents: false })}</M></span>
           </li>
         ))}
       </ul>

@@ -19,15 +19,25 @@ export default function MonthChart({ months, title = "Added per month", kind = "
   const first = months[0];
   const last = months[months.length - 1];
   const mid = max / 2;
+  // Dollar figures carry .money so the dashboard's "Hide amounts" toggle can mask them.
+  const $ = (text) => <span className="money">{text}</span>;
   const grid = [
-    { v: isMoney ? fmtMoney(max) : max, dashed: false },
-    { v: isMoney ? fmtMoney(mid) : Number.isInteger(mid) ? mid : null, dashed: true },
+    { v: isMoney ? $(fmtMoney(max)) : max, dashed: false },
+    { v: isMoney ? $(fmtMoney(mid)) : Number.isInteger(mid) ? mid : null, dashed: true },
     { v: isMoney ? "$0" : 0, dashed: false },
   ];
   const readout =
-    hover === null
-      ? `${first.label} ${first.year} – ${last.label} ${last.year} · ${isMoney ? fmtMoney(total, true) : `${total} item${total === 1 ? "" : "s"}`}`
-      : `${months[hover].label} ${months[hover].year} · ${isMoney ? `${fmtMoney(months[hover].n, true)} spent` : `${months[hover].n} added`}`;
+    hover === null ? (
+      <>
+        {first.label} {first.year} – {last.label} {last.year} ·{" "}
+        {isMoney ? $(fmtMoney(total, true)) : `${total} item${total === 1 ? "" : "s"}`}
+      </>
+    ) : (
+      <>
+        {months[hover].label} {months[hover].year} ·{" "}
+        {isMoney ? <>{$(fmtMoney(months[hover].n, true))} spent</> : `${months[hover].n} added`}
+      </>
+    );
 
   return (
     <div className="flex flex-col gap-3.5">
