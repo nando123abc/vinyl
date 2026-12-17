@@ -190,7 +190,7 @@ function Shelf() {
           <div className="h-[172px] w-[136px] border border-t-[10px] border-ink" />
           <div className="h-[172px] w-[106px] border border-ink border-t-[10px] border-t-signal" />
         </div>
-        <ShelfMeta left="GA–0000" right="PS5 · Board" />
+        <ShelfMeta left="GA–0000" right="Console · PC · Board" />
       </div>
       <div className="flex flex-col gap-2.5">
         <div className="flex h-[200px] items-end gap-1.5">
