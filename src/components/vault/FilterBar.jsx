@@ -1,7 +1,7 @@
 "use client";
 import { useMemo } from "react";
 import { PLAY_STATUSES, VIDEO_TYPES } from "@/lib/media";
-import { TODO_FILTERS, formatOptions, genreOptions, matchesFormat, platformOptions } from "@/lib/catalog";
+import { TODO_FILTERS, formatOptions, genreOptions, matchesFormat, platformOptions, yearOptions } from "@/lib/catalog";
 import { isSpecial } from "@/lib/copy";
 
 const SEARCH_PLACEHOLDER = {
@@ -37,6 +37,7 @@ export default function FilterBar({ category, controls, items, onChange, searchO
   const formats = useMemo(() => formatOptions(category, typed), [category, typed]);
   const platforms = useMemo(() => (category === "game" ? platformOptions(items) : []), [category, items]);
   const genres = useMemo(() => (category === "music" ? genreOptions(items) : []), [category, items]);
+  const years = useMemo(() => yearOptions(items), [items]);
 
   // A legacy exact value like `?format=LP` isn't one of the group filters: show it as its own chip.
   const legacyFormat =
@@ -194,6 +195,24 @@ export default function FilterBar({ category, controls, items, onChange, searchO
               ) : null}
             </>
           )}
+          {years.years.length > 0 || controls.year ? (
+            <>
+              <Divider />
+              <MonoSelect
+                label="Year"
+                value={controls.year}
+                onChange={(year) => onChange({ year })}
+                options={[
+                  { value: "", label: "Any" },
+                  ...years.decades.map((d) => ({ value: d.value, label: d.value, note: d.count })),
+                  ...years.years.map((y) => ({ value: y.value, label: y.value, note: y.count })),
+                  ...(controls.year && ![...years.decades, ...years.years].some((o) => o.value === controls.year)
+                    ? [{ value: controls.year, label: controls.year }]
+                    : []),
+                ]}
+              />
+            </>
+          ) : null}
           <span className="ml-auto flex shrink-0 items-center gap-x-4 pl-2 md:hidden">
             {sortSelect}
             {viewToggle}
@@ -306,7 +325,7 @@ function MonoSelect({ label, hideLabel, value, onChange, options }) {
       >
         {options.map((o) => (
           <option key={o.value || "any"} value={o.value}>
-            {o.label}
+            {o.note != null ? `${o.label} (${o.note})` : o.label}
           </option>
         ))}
       </select>

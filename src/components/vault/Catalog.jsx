@@ -35,6 +35,7 @@ export default function Catalog({ initialRecords = [], initialControls = {}, ini
     special: false,
     format: "",
     genre: "",
+    year: "",
     sort: DEFAULT_SORT,
     type: "",
     platform: "",
@@ -64,7 +65,7 @@ export default function Catalog({ initialRecords = [], initialControls = {}, ini
     setControls((prev) =>
       prev.c === c
         ? prev
-        : { ...prev, c, format: "", genre: "", favs: false, special: false, type: "", platform: "", status: "" }
+        : { ...prev, c, format: "", genre: "", year: "", favs: false, special: false, type: "", platform: "", status: "" }
     );
 
   // Keep the URL in sync without a navigation (same approach as before).
@@ -102,13 +103,14 @@ export default function Catalog({ initialRecords = [], initialControls = {}, ini
     controls.special ||
     !!controls.format ||
     !!controls.genre ||
+    !!controls.year ||
     !!controls.type ||
     !!controls.platform ||
     !!controls.status ||
     !!controls.todo;
 
   const clearFilters = () =>
-    update({ q: "", favs: false, special: false, format: "", genre: "", type: "", platform: "", status: "", todo: "" });
+    update({ q: "", favs: false, special: false, format: "", genre: "", year: "", type: "", platform: "", status: "", todo: "" });
 
   const panelId = `catalog-panel-${category}`;
 

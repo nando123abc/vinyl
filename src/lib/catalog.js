@@ -61,6 +61,7 @@ export function readControls(sp) {
     special: get("special") === "1",
     format: str(get("format")),
     genre: str(get("genre")),
+    year: /^\d{4}s?$/.test(str(get("year"))) ? str(get("year")) : "",
     sort: normalizeSort(str(get("sort"))),
     type: type === "movie" || type === "tv" ? type : "",
     platform: str(get("platform")),
@@ -81,6 +82,7 @@ export function controlsToSearch(c, defaultCategory = "music") {
   if (c.sort && c.sort !== DEFAULT_SORT) p.set("sort", c.sort);
   if (c.format) p.set("format", c.format);
   if (c.genre) p.set("genre", c.genre);
+  if (c.year) p.set("year", c.year);
   if (c.favs) p.set("favs", "1");
   if (c.special) p.set("special", "1");
   if (c.type) p.set("type", c.type);
@@ -139,6 +141,7 @@ export function filterItems(items, c, catNumbers) {
     if (c.special && !isSpecial(r)) return false;
     if (c.format && !matchesFormat(r, c.format)) return false;
     if (c.genre && (r.genre || "") !== c.genre) return false;
+    if (c.year && !matchesYear(r, c.year)) return false;
     if (c.type && r.sub_type !== c.type) return false;
     if (c.platform && (r.platform || "") !== c.platform) return false;
     if (c.status && playStatusOf(r) !== c.status) return false;
@@ -242,6 +245,41 @@ export function platformOptions(owned) {
     ...[...counts.keys()].filter((p) => !PLATFORMS.includes(p)).sort(collator.compare),
   ];
   return ordered.map((p) => ({ value: p, count: counts.get(p) }));
+}
+
+/** Release year as a number, or null ("1994", "1994-05-01" → 1994). */
+const releaseYear = (r) => {
+  const y = parseInt(String(r?.year ?? ""), 10);
+  return y >= 1000 && y <= 9999 ? y : null;
+};
+
+/** `year=` is an exact year ("1994") or a decade ("1990s"). */
+export function matchesYear(r, year) {
+  const y = releaseYear(r);
+  if (y == null) return false;
+  if (year.endsWith("s")) {
+    const d = parseInt(year, 10);
+    return y >= d && y <= d + 9;
+  }
+  return y === parseInt(year, 10);
+}
+
+/** Year filter options, newest first: decades, then each year that has items. */
+export function yearOptions(owned) {
+  const years = new Map();
+  const decades = new Map();
+  for (const r of owned) {
+    const y = releaseYear(r);
+    if (y == null) continue;
+    years.set(y, (years.get(y) || 0) + 1);
+    const d = `${Math.floor(y / 10) * 10}s`;
+    decades.set(d, (decades.get(d) || 0) + 1);
+  }
+  const desc = (a, b) => parseInt(b, 10) - parseInt(a, 10);
+  return {
+    decades: [...decades.keys()].sort(desc).map((d) => ({ value: d, count: decades.get(d) })),
+    years: [...years.keys()].sort((a, b) => b - a).map((y) => ({ value: String(y), count: years.get(y) })),
+  };
 }
 
 export function genreOptions(owned) {
