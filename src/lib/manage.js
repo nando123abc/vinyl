@@ -23,6 +23,7 @@ export const SORTS = [
 
 export const NOT_SET = "__none__";
 export const PAGE_SIZE = 25;
+export const PAGE_SIZES = [25, 50, 100];
 
 /** "Format" column/filter value: platform for games, stored format otherwise. */
 export const formatOf = (r) => (mediaTypeOf(r) === "game" ? r.platform : r.format) || "";
@@ -59,6 +60,7 @@ export function readManageParams(sp) {
     condition: get("condition"),
     sort: SORTS.some((s) => s.id === get("sort")) ? get("sort") : "updated",
     page: Math.max(1, Number.parseInt(get("page"), 10) || 1),
+    per: PAGE_SIZES.includes(Number(get("per"))) ? Number(get("per")) : PAGE_SIZE,
   };
 }
 
@@ -73,6 +75,7 @@ export function manageParamsToSearch(p) {
   if (p.condition) s.set("condition", p.condition);
   if (p.sort !== "updated") s.set("sort", p.sort);
   if (p.page > 1) s.set("page", String(p.page));
+  if (p.per && p.per !== PAGE_SIZE) s.set("per", String(p.per));
   return s.toString();
 }
 

@@ -13,6 +13,7 @@ import { money, unitPrice } from "@/lib/spending";
 import {
   NOT_SET,
   PAGE_SIZE,
+  PAGE_SIZES,
   SORTS,
   VIEWS,
   distinctValues,
@@ -36,12 +37,12 @@ export default function ManageTable({ rows, numbers, initialParams, enabledTypes
   const [pending, startTransition] = useTransition();
   const [locationDraft, setLocationDraft] = useState(null); // null = closed
   const [sheetOpen, setSheetOpen] = useState(false); // phones: Filter · Sort sheet
-  const [phoneCount, setPhoneCount] = useState(PAGE_SIZE); // phones: "Load more" instead of pages
+  const [phoneCount, setPhoneCount] = useState(params.per || PAGE_SIZE); // phones: "Load more" instead of pages
   const numberMap = useMemo(() => new Map(Object.entries(numbers)), [numbers]);
 
   const update = (patch) => {
     setParams((p) => ({ ...p, page: 1, ...patch }));
-    setPhoneCount(PAGE_SIZE);
+    setPhoneCount(params.per || PAGE_SIZE);
   };
 
   // Keep the URL in sync (shareable, and the dashboard links in with ?view=attention&todo=…).
@@ -57,9 +58,16 @@ export default function ManageTable({ rows, numbers, initialParams, enabledTypes
     [rows, params, numberMap]
   );
   const filtered = useMemo(() => filterManage(rows, params, numberMap), [rows, params, numberMap]);
-  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const per = params.per || PAGE_SIZE;
+  const pages = Math.max(1, Math.ceil(filtered.length / per));
   const page = Math.min(params.page, pages);
-  const pageRows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const pageRows = filtered.slice((page - 1) * per, page * per);
+  // Rows per page (desktop) / per "Load more" (phones). Back to page 1 so you don't land past the end.
+  const setPer = (n) => {
+    setParams((p) => ({ ...p, per: n, page: 1 }));
+    setPhoneCount(n);
+  };
+  const perPicker = <PerPagePicker value={per} onChange={setPer} />;
   const phoneRows = filtered.slice(0, phoneCount);
 
   const formats = distinctValues(inViewOnly, formatsOf);
@@ -307,13 +315,16 @@ export default function ManageTable({ rows, numbers, initialParams, enabledTypes
       </ul>
       {filtered.length > 0 ? (
         <div className="flex flex-col items-center gap-2 py-4 font-catalog text-xs text-muted md:hidden">
-          <span>
-            Showing {phoneRows.length} of {filtered.length}
+          <span className="flex w-full items-center justify-between">
+            <span>
+              Showing {phoneRows.length} of {filtered.length}
+            </span>
+            {perPicker}
           </span>
           {phoneRows.length < filtered.length ? (
             <button
               type="button"
-              onClick={() => setPhoneCount((n) => n + PAGE_SIZE)}
+              onClick={() => setPhoneCount((n) => n + per)}
               className="h-11 w-full border border-ink font-liner text-sm font-semibold text-ink"
             >
               Load more
@@ -402,10 +413,13 @@ export default function ManageTable({ rows, numbers, initialParams, enabledTypes
 
       {/* Pagination */}
       <nav aria-label="Pages" className="hidden flex-wrap items-center justify-between gap-3 py-4 font-catalog text-xs text-muted md:flex">
-        <span>
-          {filtered.length === 0
-            ? "No items"
-            : `Showing ${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, filtered.length)} of ${filtered.length}`}
+        <span className="flex items-center gap-5">
+          <span>
+            {filtered.length === 0
+              ? "No items"
+              : `Showing ${(page - 1) * per + 1}–${Math.min(page * per, filtered.length)} of ${filtered.length}`}
+          </span>
+          {filtered.length > 0 ? perPicker : null}
         </span>
         <span className="flex items-center gap-1">
           <PageButton disabled={page <= 1} onClick={() => setParams((p) => ({ ...p, page: page - 1 }))}>
@@ -731,5 +745,26 @@ function MonoSelect({ label, value, onChange, options }) {
       </select>
       <span aria-hidden="true">▾</span>
     </label>
+  );
+}
+
+/** "Show 25 · 50 · 100": rows per page. */
+function PerPagePicker({ value, onChange }) {
+  return (
+    <span role="group" aria-label="Rows per page" className="flex items-center gap-1 font-catalog text-xs text-muted">
+      <span aria-hidden="true">Show</span>
+      {PAGE_SIZES.map((n) => (
+        <button
+          key={n}
+          type="button"
+          aria-pressed={n === value}
+          aria-label={`${n} per page`}
+          onClick={() => onChange(n)}
+          className={`min-h-11 min-w-9 px-1 md:min-h-8 ${n === value ? "font-bold text-ink underline underline-offset-4" : "hover:text-ink"}`}
+        >
+          {n}
+        </button>
+      ))}
+    </span>
   );
 }
