@@ -1,7 +1,7 @@
 "use client";
 import { useMemo } from "react";
 import { PLAY_STATUSES, VIDEO_TYPES } from "@/lib/media";
-import { TODO_FILTERS, formatOptions, genreOptions, matchesFormat, platformOptions, yearOptions } from "@/lib/catalog";
+import { TODO_FILTERS, sortOptions, formatOptions, genreOptions, matchesFormat, platformOptions, yearOptions } from "@/lib/catalog";
 import { isSpecial } from "@/lib/copy";
 
 const SEARCH_PLACEHOLDER = {
@@ -9,25 +9,6 @@ const SEARCH_PLACEHOLDER = {
   video: "Search title, director, series…",
   game: "Search title, studio, publisher",
   print: "Search title, author, ISBN",
-};
-
-const SORT_LABELS = {
-  music: {
-    "artist-asc": "A–Z by artist",
-    "artist-desc": "Z–A by artist",
-    "title-asc": "A–Z by title",
-    "title-desc": "Z–A by title",
-    "year-asc": "Oldest first",
-    "year-desc": "Newest first",
-    recent: "Recently added",
-  },
-  other: {
-    "artist-asc": "A–Z by title",
-    "artist-desc": "Z–A by title",
-    "year-asc": "Oldest first",
-    "year-desc": "Newest first",
-    recent: "Recently added",
-  },
 };
 
 export default function FilterBar({ category, controls, items, onChange, searchOpen = false }) {
@@ -52,7 +33,7 @@ export default function FilterBar({ category, controls, items, onChange, searchO
   const toggleFormat = (value) =>
     onChange({ format: controls.format.toLowerCase() === value.toLowerCase() ? "" : value });
 
-  const sortLabels = category === "music" ? SORT_LABELS.music : SORT_LABELS.other;
+  const sorts = sortOptions(category);
 
   const todo = TODO_FILTERS[controls.todo];
   const specialCount = items.filter(isSpecial).length;
@@ -70,7 +51,7 @@ export default function FilterBar({ category, controls, items, onChange, searchO
       hideLabel
       value={controls.sort}
       onChange={(sort) => onChange({ sort })}
-      options={Object.entries(sortLabels).map(([value, label]) => ({ value, label }))}
+      options={sorts}
     />
   );
   const viewToggle = (

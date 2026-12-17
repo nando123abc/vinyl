@@ -6,6 +6,7 @@ import {
   PLATFORMS,
   PLAY_STATUSES,
   alphaKey,
+  displayCreator,
   displayTitle,
   formatGroup,
   formatParts,
@@ -16,8 +17,43 @@ import {
 } from "@/lib/media";
 import { isSpecial, isUnclassifiedSpecial } from "@/lib/copy";
 
-export const SORTS = ["artist-asc", "artist-desc", "title-asc", "title-desc", "year-asc", "year-desc", "recent"];
+// "artist-asc" is each tab's default A–Z: artist for Audio, title for everything else.
+export const SORTS = ["artist-asc", "artist-desc", "title-asc", "title-desc", "creator-asc", "creator-desc", "year-asc", "year-desc", "recent"];
 export const DEFAULT_SORT = "artist-asc";
+
+/** Who made it, as each tab names it in the sort menu. */
+const CREATOR_WORD = { video: "director", game: "developer", print: "author" };
+
+/** Sort menu for a tab, in order: [value, label]. */
+export function sortOptions(category) {
+  const byName =
+    category === "music"
+      ? [
+          ["artist-asc", "A–Z by artist"],
+          ["artist-desc", "Z–A by artist"],
+          ["title-asc", "A–Z by title"],
+          ["title-desc", "Z–A by title"],
+        ]
+      : [
+          ["artist-asc", "A–Z by title"],
+          ["artist-desc", "Z–A by title"],
+          ["creator-asc", `A–Z by ${CREATOR_WORD[category] || "creator"}`],
+          ["creator-desc", `Z–A by ${CREATOR_WORD[category] || "creator"}`],
+        ];
+  return [...byName, ["year-asc", "Oldest first"], ["year-desc", "Newest first"], ["recent", "Recently added"]].map(
+    ([value, label]) => ({ value, label })
+  );
+}
+
+/**
+ * Keep the sort meaningful when switching tabs: Audio's "by title" is the other tabs' default A–Z,
+ * and their "by director/author" has no Audio equivalent beyond the default (artist).
+ */
+export function sortForCategory(sort, category) {
+  if (sortOptions(category).some((o) => o.value === sort)) return sort;
+  if (/^(title|creator)-/.test(sort)) return sort.endsWith("desc") ? "artist-desc" : "artist-asc";
+  return DEFAULT_SORT;
+}
 export const CATEGORY_IDS = CATEGORIES.map((c) => c.id);
 
 /**
@@ -55,15 +91,16 @@ export function readControls(sp) {
   const get = (k) => (typeof sp?.get === "function" ? sp.get(k) : sp?.[k]);
   const type = str(get("type"));
   const status = str(get("status"));
+  const c = normalizeCategory(get("c"));
   return {
-    c: normalizeCategory(get("c")),
+    c,
     q: str(get("q")),
     favs: get("favs") === "1",
     special: get("special") === "1",
     format: str(get("format")),
     genre: str(get("genre")),
     year: /^\d{4}s?$/.test(str(get("year"))) ? str(get("year")) : "",
-    sort: normalizeSort(str(get("sort"))),
+    sort: sortForCategory(normalizeSort(str(get("sort"))), c),
     type: type === "movie" || type === "tv" ? type : "",
     platform: str(get("platform")),
     status: PLAY_STATUSES.some((s) => s.id === status) ? status : "",
@@ -165,6 +202,15 @@ function cmpTitle(a, b) {
   return collator.compare(titleKey(a), titleKey(b)) || collator.compare(alphaKey(a), alphaKey(b));
 }
 
+/** Director / developer / author, then title. Items without one go last either way. */
+const creatorKey = (r) => displayCreator(r).replace(/^the\s+/i, "").trim();
+function cmpCreator(a, b, reversed = false) {
+  const ka = creatorKey(a);
+  const kb = creatorKey(b);
+  if (!ka !== !kb) return (!ka ? 1 : -1) * (reversed ? -1 : 1);
+  return collator.compare(ka, kb) || collator.compare(titleKey(a), titleKey(b));
+}
+
 const ts = (r) =>
   Math.max(r.created_at ? new Date(r.created_at).getTime() : 0, r.updated_at ? new Date(r.updated_at).getTime() : 0);
 
@@ -179,6 +225,10 @@ export function sortItems(items, sort) {
       return arr.sort(cmpTitle);
     case "title-desc":
       return arr.sort((a, b) => -cmpTitle(a, b));
+    case "creator-asc":
+      return arr.sort(cmpCreator);
+    case "creator-desc":
+      return arr.sort((a, b) => cmpCreator(b, a, true));
     case "year-asc":
       return arr.sort((a, b) => yearAsc(a.year) - yearAsc(b.year));
     case "year-desc":

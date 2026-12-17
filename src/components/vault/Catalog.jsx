@@ -14,6 +14,7 @@ import {
   controlsToSearch,
   filterItems,
   itemsInCategory,
+  sortForCategory,
   sortItems,
 } from "@/lib/catalog";
 
@@ -65,7 +66,7 @@ export default function Catalog({ initialRecords = [], initialControls = {}, ini
     setControls((prev) =>
       prev.c === c
         ? prev
-        : { ...prev, c, format: "", genre: "", year: "", favs: false, special: false, type: "", platform: "", status: "" }
+        : { ...prev, c, sort: sortForCategory(prev.sort, c), format: "", genre: "", year: "", favs: false, special: false, type: "", platform: "", status: "" }
     );
 
   // Keep the URL in sync without a navigation (same approach as before).

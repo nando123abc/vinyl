@@ -1,7 +1,7 @@
 // src/app/(catalog)/page.js
 import Catalog from "@/components/vault/Catalog";
 import Welcome from "@/components/vault/Welcome";
-import { readControls } from "@/lib/catalog";
+import { normalizeSort, readControls, sortForCategory } from "@/lib/catalog";
 import { getUser, safeNext } from "@/lib/auth";
 import { listRecords } from "@/lib/records";
 import { requireSetup } from "@/lib/profile";
@@ -30,7 +30,10 @@ export default async function Home({ searchParams }) {
   // Only the collections this account has switched on.
   const records = all.filter((r) => enabled.includes(mediaTypeOf(r)));
   const controls = readControls(sp);
-  if (!sp?.c || !enabled.includes(controls.c)) controls.c = enabled[0];
+  if (!sp?.c || !enabled.includes(controls.c)) {
+    controls.c = enabled[0];
+    controls.sort = sortForCategory(normalizeSort(String(sp?.sort || "")), controls.c);
+  }
   const warningMessage = error ? `Catalogue is temporarily unavailable: ${error}` : "";
 
   return (
