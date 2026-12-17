@@ -17,7 +17,7 @@ const SIZES = {
 
 export const itemHref = (r) => `/item/${r.id}`;
 
-export default function MediaCard({ item, catNo, eager = false, anchorId }) {
+export default function MediaCard({ item, eager = false, anchorId }) {
   const type = mediaTypeOf(item);
   const title = displayTitle(item);
   const href = itemHref(item);
@@ -29,8 +29,7 @@ export default function MediaCard({ item, catNo, eager = false, anchorId }) {
         <CoverArt item={item} sizes={type === "music" ? SIZES.music : SIZES.other} eager={eager} />
       </Link>
 
-      <div className="flex justify-between gap-1.5 border-t border-rule pt-1.5 font-catalog text-[10px] text-muted md:gap-3 md:pt-2 md:text-[11px]">
-        <span className="shrink-0">{catNo}</span>
+      <div className="flex border-t border-rule pt-1.5 font-catalog text-[10px] text-muted md:pt-2 md:text-[11px]">
         <span className={`truncate ${type === "video" && /\b4K UHD\b/.test(item.format || "") ? "text-signal" : ""}`}>
           {cardMeta(item)}
         </span>

@@ -69,7 +69,7 @@ export default function MediaGrid({ category, items, catNumbers, view, anchorLet
     // With the A–Z rail on phones, leave room on the right so it doesn't cover the covers.
     <section aria-label="Catalogue" className={`grid pt-[18px] md:pt-8 ${anchorLetters ? "max-md:pr-4" : ""} ${GRID_CLASS[category]}`}>
       {items.map((r, i) => (
-        <MediaCard key={r.id} item={r} catNo={catNumbers.get(r.id)} eager={i < 5} anchorId={anchorFor(r)} />
+        <MediaCard key={r.id} item={r} eager={i < 5} anchorId={anchorFor(r)} />
       ))}
     </section>
   );
