@@ -8,8 +8,8 @@ export const letterAnchorId = (letter) => `letter-${letter === "#" ? "num" : let
  * Mono A–Z jump bar. Letters with no visible items are greyed out and not links.
  * Phones: a vertical rail fixed to the right edge (like the iOS contacts index).
  */
-export default function AlphaBar({ items }) {
-  const have = new Set(items.map(indexLetter));
+export default function AlphaBar({ items, byTitle = false }) {
+  const have = new Set(items.map((r) => indexLetter(r, byTitle)));
   const letters = have.has("#") ? ["#", ...LETTERS] : LETTERS;
 
   return (

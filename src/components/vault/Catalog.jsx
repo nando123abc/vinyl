@@ -96,7 +96,9 @@ export default function Catalog({ initialRecords = [], initialControls = {}, ini
     [inCategory, controls, catNumbers]
   );
 
-  const showAlphaBar = controls.sort === "artist-asc" && inCategory.length >= ALPHA_BAR_MIN;
+  // Music can also be A–Z by title; the jump bar then follows titles.
+  const byTitle = controls.sort === "title-asc" && category === "music";
+  const showAlphaBar = (controls.sort === "artist-asc" || byTitle) && inCategory.length >= ALPHA_BAR_MIN;
   const isFiltered =
     !!controls.q ||
     controls.favs ||
@@ -128,7 +130,7 @@ export default function Catalog({ initialRecords = [], initialControls = {}, ini
       <div id={panelId} role="tabpanel" aria-labelledby={`catalog-tab-${category}`}>
         <FilterBar category={category} controls={controls} items={inCategory} onChange={update} searchOpen={searchOpen} />
 
-        {showAlphaBar ? <AlphaBar items={visible} /> : null}
+        {showAlphaBar ? <AlphaBar items={visible} byTitle={byTitle} /> : null}
 
         {inCategory.length === 0 ? (
           <EmptyState>
@@ -157,6 +159,7 @@ export default function Catalog({ initialRecords = [], initialControls = {}, ini
             catNumbers={catNumbers}
             view={controls.view}
             anchorLetters={showAlphaBar}
+            byTitle={byTitle}
           />
         )}
 

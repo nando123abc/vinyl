@@ -15,6 +15,8 @@ const SORT_LABELS = {
   music: {
     "artist-asc": "A–Z by artist",
     "artist-desc": "Z–A by artist",
+    "title-asc": "A–Z by title",
+    "title-desc": "Z–A by title",
     "year-asc": "Oldest first",
     "year-desc": "Newest first",
     recent: "Recently added",

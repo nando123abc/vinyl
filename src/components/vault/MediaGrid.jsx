@@ -13,12 +13,12 @@ const GRID_CLASS = {
 const CREATOR_HEADING = { music: "Artist", video: "Director / Series", game: "Studio / Publisher", print: "Author" };
 
 /** First item for each letter gets an anchor id so the A–Z bar can jump to it. */
-function letterAnchors(items, enabled) {
+function letterAnchors(items, enabled, byTitle) {
   const anchors = new Map();
   if (!enabled) return anchors;
   const seen = new Set();
   for (const r of items) {
-    const l = indexLetter(r);
+    const l = indexLetter(r, byTitle);
     if (seen.has(l)) continue;
     seen.add(l);
     anchors.set(r.id, l);
@@ -26,8 +26,8 @@ function letterAnchors(items, enabled) {
   return anchors;
 }
 
-export default function MediaGrid({ category, items, catNumbers, view, anchorLetters }) {
-  const anchors = letterAnchors(items, anchorLetters);
+export default function MediaGrid({ category, items, catNumbers, view, anchorLetters, byTitle = false }) {
+  const anchors = letterAnchors(items, anchorLetters, byTitle);
   const anchorFor = (r) => (anchors.has(r.id) ? letterAnchorId(anchors.get(r.id)) : undefined);
 
   if (view === "index") {

@@ -11,11 +11,12 @@ import {
   formatParts,
   hasFormat,
   isTabletop,
+  titleKey,
   mediaTypeOf,
 } from "@/lib/media";
 import { isSpecial, isUnclassifiedSpecial } from "@/lib/copy";
 
-export const SORTS = ["artist-asc", "artist-desc", "year-asc", "year-desc", "recent"];
+export const SORTS = ["artist-asc", "artist-desc", "title-asc", "title-desc", "year-asc", "year-desc", "recent"];
 export const DEFAULT_SORT = "artist-asc";
 export const CATEGORY_IDS = CATEGORIES.map((c) => c.id);
 
@@ -159,6 +160,11 @@ function cmpAlpha(a, b) {
   return collator.compare(displayTitle(a), displayTitle(b));
 }
 
+/** Music by album title, then artist. */
+function cmpTitle(a, b) {
+  return collator.compare(titleKey(a), titleKey(b)) || collator.compare(alphaKey(a), alphaKey(b));
+}
+
 const ts = (r) =>
   Math.max(r.created_at ? new Date(r.created_at).getTime() : 0, r.updated_at ? new Date(r.updated_at).getTime() : 0);
 
@@ -169,6 +175,10 @@ export function sortItems(items, sort) {
   switch (sort) {
     case "artist-desc":
       return arr.sort((a, b) => -cmpAlpha(a, b));
+    case "title-asc":
+      return arr.sort(cmpTitle);
+    case "title-desc":
+      return arr.sort((a, b) => -cmpTitle(a, b));
     case "year-asc":
       return arr.sort((a, b) => yearAsc(a.year) - yearAsc(b.year));
     case "year-desc":

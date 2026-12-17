@@ -209,7 +209,10 @@ export function catalogNumbers(allItems) {
  * First letter for the A–Z bar (artist for music, title otherwise), ignoring a leading "The ".
  * Accents are folded (É → E). Non-letters go under "#".
  */
-export function indexLetter(r) {
-  const c = alphaKey(r).normalize("NFD").charAt(0).toUpperCase();
+/** Title without a leading "The ", for the music "A–Z by title" sort. */
+export const titleKey = (r) => displayTitle(r).replace(/^the\s+/i, "").trim();
+
+export function indexLetter(r, byTitle = false) {
+  const c = (byTitle ? titleKey(r) : alphaKey(r)).normalize("NFD").charAt(0).toUpperCase();
   return /[A-Z]/.test(c) ? c : "#";
 }
