@@ -62,10 +62,10 @@ const KPI_CELL = [
 function YearPicker({ years, selected, category }) {
   const current = new Date().getFullYear();
   return (
-    <details className="group relative -ml-px shrink-0">
+    <details className="group relative flex flex-1 border-l border-ink sm:flex-none">
       <summary
         aria-label={selected ? `Year: ${selected}. Choose another year` : "Choose a year"}
-        className={`flex h-11 cursor-pointer list-none items-center gap-1 border border-ink px-2 font-catalog sm:px-3 text-xs font-medium whitespace-nowrap md:h-8 [&::-webkit-details-marker]:hidden ${
+        className={`flex h-11 flex-1 cursor-pointer list-none items-center justify-center gap-1 px-2 font-catalog text-xs font-medium whitespace-nowrap sm:px-3 md:h-8 [&::-webkit-details-marker]:hidden ${
           selected ? "bg-ink text-paper" : "text-ink hover:bg-ink/5"
         }`}
       >
@@ -206,15 +206,16 @@ export default async function DashboardPage({ searchParams }) {
               );
             })}
           </nav>
-          <div className="flex w-full max-w-full items-stretch sm:w-auto">
-          <nav aria-label="Period" className="flex min-w-0 flex-1 overflow-x-auto border border-ink sm:flex-none">
+          {/* One bordered strip: the period links and the year menu share the same height and dividers. */}
+          <div className="flex w-full max-w-full items-stretch border border-ink sm:w-auto">
+          <nav aria-label="Period" className="flex min-w-0 flex-[5] overflow-x-auto sm:flex-none">
             {[
               { id: "all", label: "All time" },
               { id: "1m", label: "1 mo", title: "Last month" },
               { id: "3m", label: "3 mo", title: "Last 3 months" },
               { id: "6m", label: "6 mo", title: "Last 6 months" },
               { id: "12m", label: "1 yr", title: "Last 12 months" },
-            ].map((p) => {
+            ].map((p, i) => {
               const on = p.id === period;
               return (
                 <Link
@@ -223,7 +224,7 @@ export default async function DashboardPage({ searchParams }) {
                   aria-current={on ? "true" : undefined}
                   aria-label={p.title}
                   title={p.title}
-                  className={`inline-flex h-11 flex-1 shrink-0 items-center justify-center px-2 font-catalog text-xs font-medium whitespace-nowrap sm:flex-none sm:px-3 md:h-8 ${
+                  className={`inline-flex h-11 flex-1 shrink-0 items-center justify-center px-2 font-catalog text-xs font-medium whitespace-nowrap sm:flex-none sm:px-3 md:h-8 ${i > 0 ? "border-l border-ink" : ""} ${
                     on ? "bg-ink text-paper hover:text-paper" : "text-ink hover:bg-ink/5"
                   }`}
                 >
