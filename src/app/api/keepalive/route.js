@@ -26,6 +26,8 @@ export async function GET(request) {
     { auth: { persistSession: false, autoRefreshToken: false } }
   );
   const { error } = await supabase.from(RECORDS_TABLE).select("id").limit(1);
-  if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 502 });
-  return NextResponse.json({ ok: true, at: new Date().toISOString() });
+  // A Postgres error (it has a code, e.g. 42501 "permission denied" from a row policy) still means
+  // the query reached the database, which is all this needs. Only a failed connection is a failure.
+  if (error && !error.code) return NextResponse.json({ ok: false, error: error.message }, { status: 502 });
+  return NextResponse.json({ ok: true, at: new Date().toISOString(), ...(error ? { note: error.code } : {}) });
 }
