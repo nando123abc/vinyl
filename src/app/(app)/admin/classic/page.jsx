@@ -106,9 +106,12 @@ export default function AdminPage() {
     // If your RLS allows authenticated to read everything, "*" is fine.
     // Otherwise, list the columns you need explicitly:
     // .select("id,artist,album,year,quantity,cost_cents,format,notes,is_special,is_favorite,genre,spotify_url,cover_url,created_at,updated_at")
+    // Only the signed-in user's own rows (separate vaults per account).
+    const { data: { user } = { user: null } } = await supabase.auth.getUser();
     const { data, error } = await supabase
       .from(RECORDS_TABLE)
       .select("*")
+      .eq("owner_id", user?.id ?? "00000000-0000-0000-0000-000000000000")
       .order("updated_at", { ascending: false });
 
     if (error) {

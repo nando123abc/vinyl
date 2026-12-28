@@ -2,6 +2,16 @@
 
 A personal vinyl record catalog built with **Next.js (App Router, JavaScript only)** and **Supabase**. Public visitors can browse and search; a protected **admin portal** lets you add/edit/delete records. Private fields like **cost** stay hidden from the public via row‑level security (RLS) and column grants.
 
+### Vault redesign ("Liner Notes")
+
+The public site is now **Vault**: one catalogue for **music, video (films + TV) and games**, all stored in the same `records` table and told apart by `media_type`.
+
+* `/` – catalogue with Music / Video / Games tabs (`?c=music|video|game`), filters, A–Z bar, grid or index view. Old URLs (`?q=`, `?format=`, `?favs=1`, `?sort=`…) still work.
+* `/item/[id]` – detail page per item (album / film / game layouts).
+* `/admin/catalogue` – add/edit flow for all three types, with TMDB (film/TV) and IGDB (games) search. `/admin` is the classic music-only admin.
+* `/api/lookup/video`, `/api/lookup/game` – admin-only metadata lookups (send the Supabase access token as a Bearer header).
+* Database changes live in `supabase/migrations/` and are run by hand in the Supabase SQL editor.
+
 ---
 
 ## ✨ Features
@@ -52,6 +62,11 @@ NEXT_PUBLIC_SUPABASE_URL=YOUR_SUPABASE_URL
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=YOUR_SUPABASE_PUBLISHABLE_KEY
 SUPABASE_SECRET_KEY=YOUR_SUPABASE_SECRET_KEY
 ADMIN_EMAILS=you@example.com
+
+# Film/TV and game lookups in /admin/catalogue (server-only, never NEXT_PUBLIC_)
+TMDB_READ_TOKEN=YOUR_TMDB_API_READ_ACCESS_TOKEN
+TWITCH_CLIENT_ID=YOUR_TWITCH_CLIENT_ID
+TWITCH_CLIENT_SECRET=YOUR_TWITCH_CLIENT_SECRET
 ```
 
 ### 4) Supabase schema & security
